@@ -1,0 +1,47 @@
+name: New Module / Feature Request
+description: Propose a new StreamTools module or feature for Streamer.bot 1.0+
+title: "[Feature]: "
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing a new module or feature for **StreamTools**!
+        Once submitted, create your working branch using the **Create a branch** link in the right-hand sidebar (or use `<issue-id>-your-branch-name`).
+
+  - type: input
+    id: module_name
+    attributes:
+      label: Module Name
+      description: Display name for the module (will also be used in `manifest.json` and the tab title).
+      placeholder: e.g., Channel Point Stats
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What will this module do?
+      description: Describe the module's purpose, UI controls, and user workflow inside StreamTools.
+      placeholder: Explain what problem this solves and what the tab will display...
+    validations:
+      required: true
+
+  - type: textarea
+    id: streamerbot_integration
+    attributes:
+      label: Streamer.bot Triggers, Actions & Data Files
+      description: List any Streamer.bot triggers/actions required (e.g., via `CPHInline.cs` methods) and any JSON/data files read or written under `Data/PeterTTX_Data`.
+      placeholder: |
+        - Triggers/Methods: e.g., Channel Point Redemption -> `CPHInline.RecordRedemption()`
+        - Data files: e.g., `redemptions.json`
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution_plan
+    attributes:
+      label: Implementation Plan
+      options:
+        - label: I plan to implement this module and open a Pull Request targeting `main`.
+        - label: I understand the module must target `.NET Framework 4.8.1` (C# 7.3) for Streamer.bot 1.0+ and include a valid `manifest.json`.
