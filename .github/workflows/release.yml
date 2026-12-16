@@ -1,0 +1,37 @@
+name: Build & Publish StreamTools.dll
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'CPHInline.cs'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Validate manifests & build StreamTools.dll
+        shell: pwsh
+        run: ./scripts/build-release.ps1 -Configuration Release -OutDir dist
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: StreamTools v1.0.${{ github.run_number }}
+          body_path: dist/MODULES.md
+          files: |
+            dist/StreamTools.dll
+            CPHInline.cs

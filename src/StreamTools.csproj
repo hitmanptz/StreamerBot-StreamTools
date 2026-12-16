@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net481</TargetFramework>
+    <RootNamespace>StreamTools</RootNamespace>
+    <AssemblyName>StreamTools</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <DebugType>embedded</DebugType>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+  <!-- Embed every module's manifest.json and register its folder -> resource mapping -->
+  <ItemGroup>
+    <EmbeddedResource Include="Modules\*\manifest.json">
+      <LogicalName>StreamTools.Manifests.%(RecursiveDir)manifest.json</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <Target Name="GenerateManifestMetadata" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_ManifestResource Include="Modules\*\manifest.json" />
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>ModuleManifest:%(_ManifestResource.RecursiveDir)</_Parameter1>
+        <_Parameter2>StreamTools.Manifests.%(_ManifestResource.RecursiveDir)manifest.json</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+</Project>
