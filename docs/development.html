@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Developer Guide — StreamTool Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/cyberpunk-docs.css">
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menuToggle" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="brand" href="index.html">
+        <span class="brand-mark">ST</span>
+        <span>StreamTool</span>
+      </a>
+      <span class="brand-tag">SB 1.0+ // DOCS</span>
+    </div>
+    <div class="header-right">
+      <div class="search-box">
+        <input id="docSearch" class="search-input" type="search" placeholder="Search docs..." autocomplete="off">
+        <span class="search-kbd">/</span>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+      <a class="header-link" href="https://github.com/hitmanptz/StreamerBot-StreamTools" target="_blank" rel="noopener">GitHub</a>
+      <a class="header-link kofi" href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">Ko-fi</a>
+    </div>
+  </header>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <div class="docs-shell">
+    <aside id="docsSidebar" class="sidebar">
+      <div class="sidebar-status">
+        <span class="status-dot"></span>
+        <span>SYS.ONLINE // NET481</span>
+      </div>
+
+      <nav aria-label="Documentation navigation">
+        <div class="nav-group">
+          <div class="nav-group-title">Get Started</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="index.html">Introduction</a></li>
+            <li><a class="nav-link" href="installation.html">Installation &amp; Setup</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Modules</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">2</span></a></li>
+            <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Architecture</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="architecture.html">Project Structure</a></li>
+            <li><a class="nav-link" href="architecture.html#core-api">Core Host &amp; API</a></li>
+            <li><a class="nav-link" href="architecture.html#build-pipeline">Build &amp; Release</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Developer Guide</div>
+          <ul class="nav-list">
+            <li><a class="nav-link active" href="development.html">Create a Module</a></li>
+            <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
+          </ul>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div class="breadcrumbs">
+        <span>Developer Guide</span>
+        <span class="sep">/</span>
+        <span class="current">Create a Module</span>
+      </div>
+
+      <h1 class="page-title">Developer Guide</h1>
+      <p class="page-lead">
+        Build and contribute new modules to <strong>StreamTool</strong>. Follow the compatibility constraints,
+        manifest specification, and pull request workflow below so your module compiles cleanly into
+        <code>StreamTools.dll</code> and integrates seamlessly with Streamer.bot.
+      </p>
+
+      <h2 id="compatibility">Compatibility Requirements</h2>
+      <div class="callout danger">
+        <div class="callout-title">// Strict Build Constraints</div>
+        <ul>
+          <li><strong>Streamer.bot 1.0+:</strong> All submitted code must compile and run cleanly inside Streamer.bot 1.0+.</li>
+          <li><strong>.NET Framework 4.8.1 (<code>net481</code>) &amp; C# 7.3:</strong> Do <em>not</em> introduce .NET 5+ / .NET Core APIs or C# 8.0+ syntax (no file-scoped namespaces, nullable reference types, <code>switch</code> expressions, or <code>using</code> declarations).</li>
+          <li><strong>No Direct <code>CPH</code> Calls in Modules:</strong> Modules in <code>src/Modules/</code> compile into a standalone DLL and cannot reference <code>CPH</code> directly. Use <code>ToolContext</code> or expose clean static helpers invoked from <code>CPHInline.cs</code>.</li>
+          <li><strong>Thread Safety &amp; STA WinForms:</strong> Views run on a dedicated STA WinForms thread. Keep disk I/O thread-safe (use locks and atomic writes) and marshal UI updates safely after background tasks (check <code>IsDisposed</code>).</li>
+        </ul>
+      </div>
+
+      <h2 id="module-structure">Module Folder Structure</h2>
+      <p>
+        Create a dedicated folder for your module inside <code>src/Modules/&lt;YourModuleName&gt;/</code>:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span>Layout // New Module</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>src/
+└── Modules/
+    └── YourModuleName/
+        ├── manifest.json            # Required! Validated by CI &amp; embedded into DLL
+        ├── YourModuleNameModule.cs  # Implements StreamTools.Core.IToolModule
+        ├── YourModuleNameView.cs    # WinForms UserControl rendered in the tab
+        └── YourModuleNameStore.cs   # Optional thread-safe JSON storage helper</code></pre>
+      </div>
+
+      <h2 id="manifest-json">Creating <code>manifest.json</code> (Required)</h2>
+      <p>
+        Every module folder <strong>must</strong> contain a <code>manifest.json</code> file. The build pipeline
+        validates this file before compiling <code>StreamTools.dll</code> and embeds it as a managed resource
+        so the <strong>About</strong> tab and GitHub Release notes display your module's metadata automatically.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>JSON // src/Modules/YourModuleName/manifest.json</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>{
+  "name": "Your Module Name",
+  "version": "1.0",
+  "author": "YourGitHubOrTwitchUsername",
+  "collaborators": [
+    "Collaborator A",
+    "Collaborator B"
+  ]
+}</code></pre>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Required</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>name</code></td>
+              <td><span class="pill red">Yes</span></td>
+              <td>Display name of the module (used in tab title, About tab, and release notes).</td>
+            </tr>
+            <tr>
+              <td><code>version</code></td>
+              <td><span class="pill red">Yes</span></td>
+              <td>Module version string (e.g., <code>"1.0"</code>).</td>
+            </tr>
+            <tr>
+              <td><code>author</code></td>
+              <td><span class="pill red">Yes</span></td>
+              <td>Primary creator of the module.</td>
+            </tr>
+            <tr>
+              <td><code>collaborators</code></td>
+              <td><span class="pill">Optional</span></td>
+              <td>Array of contributor names (use <code>[]</code> if none).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="implement-itoolmodule">Implementing <code>IToolModule</code></h2>
+      <p>
+        Implement <code>StreamTools.Core.IToolModule</code> in your module entry class.
+        <code>StreamToolsHost</code> automatically discovers and registers it at runtime:
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>C# 7.3 // src/Modules/YourModuleName/YourModuleNameModule.cs</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>using System.Windows.Forms;
+using StreamTools.Core;
+
+namespace StreamTools.Modules.YourModuleName
+{
+    public sealed class YourModuleNameModule : IToolModule
+    {
+        public ModuleManifest Manifest { get; } = ModuleManifest.LoadFor(typeof(YourModuleNameModule));
+        public string Title =&gt; Manifest.Name ?? "Your Module Name";
+        public Control CreateView(ToolContext context) =&gt; new YourModuleNameView(context);
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout">
+        <div class="callout-title">// Custom Namespaces</div>
+        <p>
+          If your namespace does not end with your module folder name (<code>StreamTools.Modules.&lt;FolderName&gt;</code>),
+          pass the folder name explicitly:
+          <code>ModuleManifest.LoadFor(typeof(YourModuleNameModule), "YourModuleName")</code>.
+        </p>
+      </div>
+
+      <h3 id="building-the-view">Building the WinForms View</h3>
+      <p>
+        Create a <code>UserControl</code> that receives <code>ToolContext</code>. Use <code>context.DataFolder</code>
+        for reading/writing JSON files, <code>context.FindByLogin</code> / <code>context.FindById</code> for Twitch lookups,
+        and <code>context.LogError</code> for error reporting back to Streamer.bot's log:
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>C# 7.3 // src/Modules/YourModuleName/YourModuleNameView.cs</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>using System.Drawing;
+using System.Windows.Forms;
+using StreamTools.Core;
+
+namespace StreamTools.Modules.YourModuleName
+{
+    public sealed class YourModuleNameView : UserControl
+    {
+        private readonly ToolContext context;
+
+        public YourModuleNameView(ToolContext context)
+        {
+            this.context = context;
+
+            var label = new Label
+            {
+                Text = "Data folder: " + context.DataFolder,
+                AutoSize = true,
+                Location = new Point(0, 0)
+            };
+
+            Controls.Add(label);
+        }
+    }
+}</code></pre>
+      </div>
+
+      <h3 id="bundling-actions">Bundling Streamer.bot Actions (If Needed)</h3>
+      <p>
+        If your module depends on a Streamer.bot action to run during live streams:
+      </p>
+      <ul>
+        <li>Export the action from Streamer.bot as a <code>.sb</code> file and place it in the <code>actions/</code> directory (like <code>actions/auto-shoutout.sb</code>).</li>
+        <li>If the action calls C# helpers inside your module (like <code>RaidRecorder.Record</code>), expose clean static methods in your module and wire them in <code>CPHInline.cs</code>.</li>
+        <li>Document the required import or trigger setup in your PR description and module docs.</li>
+      </ul>
+
+      <h2 id="local-build">Building &amp; Testing Locally</h2>
+      <p>
+        Compile and validate your module locally before opening a Pull Request:
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>PowerShell // Validate Manifests &amp; Build Release DLL</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>./scripts/build-release.ps1 -Configuration Release -OutDir dist</code></pre>
+      </div>
+
+      <p>Or run a direct .NET CLI build:</p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>Shell // dotnet build</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>dotnet build src/StreamTools.csproj -c Release</code></pre>
+      </div>
+
+      <p>
+        Copy the resulting <code>dist/StreamTools.dll</code> into your Streamer.bot <code>dlls</code> folder,
+        ensure it is listed under <strong>Settings → C# Compile Settings → Common References</strong>, and verify
+        that your tab appears, functions cleanly, and shows your credits in the <strong>About</strong> tab.
+      </p>
+
+      <h2 id="contributing">Contribution &amp; PR Workflow</h2>
+      <ol class="steps">
+        <li class="step-item">
+          <h3 class="step-title">Open a Feature Issue</h3>
+          <p>
+            Before writing code for a new module, open an issue in the
+            <a href="https://github.com/hitmanptz/StreamerBot-StreamTools/issues" target="_blank" rel="noopener">GitHub Issues</a>
+            tab describing what the module does, any data files it reads/writes, and any Streamer.bot triggers/actions
+            it requires. Apply the <code>feature</code> label.
+          </p>
+        </li>
+
+        <li class="step-item">
+          <h3 class="step-title">Create a Branch from the Issue</h3>
+          <p>
+            Use the <strong>Create a branch</strong> button on the GitHub issue page, or create one locally following the
+            <code>&lt;issue-id&gt;-your-branch-name</code> convention:
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Git // Feature Branch</span>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
+            <pre><code>git checkout -b 42-channel-point-stats</code></pre>
+          </div>
+        </li>
+
+        <li class="step-item">
+          <h3 class="step-title">Build, Validate &amp; Test in Streamer.bot</h3>
+          <p>
+            Implement your module, add <code>manifest.json</code>, run <code>./scripts/build-release.ps1</code>,
+            and test inside Streamer.bot 1.0+.
+          </p>
+        </li>
+
+        <li class="step-item">
+          <h3 class="step-title">Open a Pull Request</h3>
+          <p>
+            Push your branch and open a Pull Request targeting <code>main</code>, linking your issue in the description
+            (e.g., <code>Closes #42</code>). Every module integration is reviewed by <strong>@HitmanptZ</strong>
+            before merging and publishing a new <code>StreamTools.dll</code> release.
+          </p>
+        </li>
+      </ol>
+
+      <div class="page-nav">
+        <a class="page-nav-link" href="architecture.html">
+          <span class="page-nav-label">// Previous</span>
+          <span class="page-nav-title">← Project Structure</span>
+        </a>
+        <a class="page-nav-link next" href="index.html">
+          <span class="page-nav-label">Back to Start //</span>
+          <span class="page-nav-title">Introduction →</span>
+        </a>
+      </div>
+
+      <footer class="docs-footer">
+        <span>STREAMTOOL // MIT LICENSE © 2026 HITMANPTZ</span>
+        <span>UPDATES: <a href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">KO-FI.COM/HITMANPTZ</a></span>
+      </footer>
+    </main>
+
+    <aside class="toc-sidebar" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <ul id="tocList" class="toc-list"></ul>
+    </aside>
+  </div>
+
+  <script src="assets/js/docs.js"></script>
+</body>
+</html>
