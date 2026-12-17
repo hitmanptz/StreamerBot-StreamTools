@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Newtonsoft.Json;
+
+namespace StreamTools.Core
+{
+    public sealed class ModuleManifest
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; }
+
+        [JsonProperty("version")]
+        public string Version { get; set; }
+
+        [JsonProperty("author")]
+        public string Author { get; set; }
+
+        [JsonProperty("collaborators")]
+        public List<string> Collaborators { get; set; } = new List<string>();
+
+        public static ModuleManifest LoadFor(Type moduleType, string moduleFolder = null)
+        {
+            if (moduleType == null)
+                throw new ArgumentNullException(nameof(moduleType));
+
+            var asm = moduleType.Assembly;
+            var resourceNames = asm.GetManifestResourceNames();
+
+            string matchedResource = FindResourceName(asm, resourceNames, moduleType, moduleFolder);
+
+            if (matchedResource != null)
+            {
+                using (var stream = asm.GetManifestResourceStream(matchedResource))
+                {
+                    if (stream != null)
+                    {
+                        using (var reader = new StreamReader(stream))
+                        {
+                            var manifest = JsonConvert.DeserializeObject<ModuleManifest>(reader.ReadToEnd());
+                            if (manifest != null)
+                            {
+                                if (manifest.Collaborators == null)
+                                    manifest.Collaborators = new List<string>();
+                                return manifest;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return new ModuleManifest { Name = moduleType.Name, Version = "0.0" };
+        }
+
+        private static string FindResourceName(
+            Assembly asm,
+            string[] resourceNames,
+            Type moduleType,
+            string moduleFolder)
+        {
+            if (!string.IsNullOrEmpty(moduleType.Namespace))
+            {
+                var exact = moduleType.Namespace + ".manifest.json";
+                if (resourceNames.Contains(exact, StringComparer.OrdinalIgnoreCase))
+                    return exact;
+            }
+
+            var metadataEntries = asm.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .Where(a => a.Key != null && a.Key.StartsWith("ModuleManifest:", StringComparison.OrdinalIgnoreCase))
+                .Select(a => new
+                {
+                    Folder = a.Key.Substring("ModuleManifest:".Length).Trim('\\', '/'),
+                    Resource = a.Value
+                })
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(moduleFolder))
+            {
+                var byExplicitFolder = metadataEntries.FirstOrDefault(e =>
+                    string.Equals(e.Folder, moduleFolder.Trim('\\', '/'), StringComparison.OrdinalIgnoreCase));
+                if (byExplicitFolder != null && resourceNames.Contains(byExplicitFolder.Resource))
+                    return byExplicitFolder.Resource;
+            }
+
+            var candidates = GetCandidateNames(moduleType);
+            foreach (var candidate in candidates)
+            {
+                var byMetadata = metadataEntries.FirstOrDefault(e =>
+                    string.Equals(e.Folder, candidate, StringComparison.OrdinalIgnoreCase));
+                if (byMetadata != null && resourceNames.Contains(byMetadata.Resource))
+                    return byMetadata.Resource;
+
+                var suffix = "." + candidate + ".manifest.json";
+                var bySuffix = resourceNames.FirstOrDefault(r =>
+                    r.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+                    r.EndsWith("\\" + candidate + "\\manifest.json", StringComparison.OrdinalIgnoreCase) ||
+                    r.EndsWith("/" + candidate + "/manifest.json", StringComparison.OrdinalIgnoreCase));
+                if (bySuffix != null)
+                    return bySuffix;
+            }
+
+            return null;
+        }
+
+        private static IEnumerable<string> GetCandidateNames(Type moduleType)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(moduleType.Namespace))
+            {
+                var lastSegment = moduleType.Namespace.Split('.').LastOrDefault();
+                if (!string.IsNullOrWhiteSpace(lastSegment) && seen.Add(lastSegment))
+                    yield return lastSegment;
+            }
+
+            var className = moduleType.Name;
+            foreach (var suffix in new[] { "Module", "ToolModule", "Plugin" })
+            {
+                if (className.Length > suffix.Length &&
+                    className.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var trimmed = className.Substring(0, className.Length - suffix.Length);
+                    if (seen.Add(trimmed))
+                        yield return trimmed;
+                }
+            }
+
+            if (seen.Add(className))
+                yield return className;
+        }
+    }
+}

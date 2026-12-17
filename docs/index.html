@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Introduction — StreamTool Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/cyberpunk-docs.css">
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menuToggle" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="brand" href="index.html">
+        <span class="brand-mark">ST</span>
+        <span>StreamTool</span>
+      </a>
+      <span class="brand-tag">SB 1.0+ // DOCS</span>
+    </div>
+    <div class="header-right">
+      <div class="search-box">
+        <input id="docSearch" class="search-input" type="search" placeholder="Search docs..." autocomplete="off">
+        <span class="search-kbd">/</span>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+      <a class="header-link" href="https://github.com/hitmanptz/StreamerBot-StreamTools" target="_blank" rel="noopener">GitHub</a>
+      <a class="header-link kofi" href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">Ko-fi</a>
+    </div>
+  </header>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <div class="docs-shell">
+    <aside id="docsSidebar" class="sidebar">
+      <div class="sidebar-status">
+        <span class="status-dot"></span>
+        <span>SYS.ONLINE // NET481</span>
+      </div>
+
+      <nav aria-label="Documentation navigation">
+        <div class="nav-group">
+          <div class="nav-group-title">Get Started</div>
+          <ul class="nav-list">
+            <li><a class="nav-link active" href="index.html">Introduction</a></li>
+            <li><a class="nav-link" href="installation.html">Installation &amp; Setup</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Modules</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">2</span></a></li>
+            <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Architecture</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="architecture.html">Project Structure</a></li>
+            <li><a class="nav-link" href="architecture.html#core-api">Core Host &amp; API</a></li>
+            <li><a class="nav-link" href="architecture.html#build-pipeline">Build &amp; Release</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Developer Guide</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="development.html">Create a Module</a></li>
+            <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
+          </ul>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div class="breadcrumbs">
+        <span>Get Started</span>
+        <span class="sep">/</span>
+        <span class="current">Introduction</span>
+      </div>
+
+      <h1 class="page-title">Welcome to StreamTool</h1>
+      <p class="page-lead">
+        <strong>StreamTool</strong> is an integrated, modular utility suite built directly for
+        <a href="https://streamer.bot/" target="_blank" rel="noopener">Streamer.bot</a>.
+        It embeds a native tabbed management window inside Streamer.bot—no extra background apps,
+        browser servers, or external runtimes required.
+      </p>
+
+      <div class="callout tip">
+        <div class="callout-title">// Free for All Streamers</div>
+        <p>
+          These tools were originally built for personal streams and are shared with the entire streaming
+          community <strong>free of charge</strong> under the MIT License.
+        </p>
+      </div>
+
+      <h2 id="what-is-streamtool">What is StreamTool?</h2>
+      <p>
+        Instead of juggling separate executables, browser tabs, or hand-editing raw JSON files while live,
+        StreamTool compiles multiple stream utilities into a single lightweight assembly (<code>StreamTools.dll</code>)
+        that launches directly from a Streamer.bot action.
+      </p>
+
+      <div class="card-grid">
+        <div class="cyber-card">
+          <div class="card-eyebrow">01 // Zero Extra Software</div>
+          <h3 class="card-title">Native Integration</h3>
+          <p class="card-desc">
+            Runs inside Streamer.bot on a dedicated WinForms STA thread via a single DLL reference and
+            <code>CPHInline.cs</code> bridge.
+          </p>
+        </div>
+
+        <div class="cyber-card">
+          <div class="card-eyebrow">02 // Auto-Discovered</div>
+          <h3 class="card-title">Modular Architecture</h3>
+          <p class="card-desc">
+            Every tool implements <code>IToolModule</code> and ships with an embedded <code>manifest.json</code>.
+            New tabs register automatically at runtime.
+          </p>
+        </div>
+
+        <div class="cyber-card">
+          <div class="card-eyebrow">03 // Atomic I/O</div>
+          <h3 class="card-title">Safe Local Storage</h3>
+          <p class="card-desc">
+            Module data is stored locally inside your Streamer.bot data directory using thread-safe,
+            atomic writes with automatic <code>.bak</code> backups.
+          </p>
+        </div>
+
+        <div class="cyber-card">
+          <div class="card-eyebrow">04 // Action-Ready</div>
+          <h3 class="card-title">Bot-Driven Workflows</h3>
+          <p class="card-desc">
+            Modules pair seamlessly with Streamer.bot triggers and importable <code>.sb</code> actions
+            for hands-free live automation.
+          </p>
+        </div>
+      </div>
+
+      <h2 id="quick-navigation">Explore the Documentation</h2>
+      <p>Jump straight to the section you need:</p>
+
+      <div class="card-grid">
+        <a class="cyber-card" href="installation.html">
+          <div class="card-eyebrow">Deploy // Streamers</div>
+          <h3 class="card-title">Installation &amp; Setup →</h3>
+          <p class="card-desc">
+            Install <code>StreamTools.dll</code>, configure Common References, add <code>CPHInline.cs</code>,
+            and import required module actions.
+          </p>
+        </a>
+
+        <a class="cyber-card" href="modules.html">
+          <div class="card-eyebrow">Tools // Features</div>
+          <h3 class="card-title">Included Modules →</h3>
+          <p class="card-desc">
+            Learn how Auto Shoutouts, Raid Stats, and the About tab work—and which modules require
+            Streamer.bot actions to be imported.
+          </p>
+        </a>
+
+        <a class="cyber-card" href="architecture.html">
+          <div class="card-eyebrow">System // Internals</div>
+          <h3 class="card-title">Project Structure →</h3>
+          <p class="card-desc">
+            Inspect the repository layout, <code>StreamToolsHost</code>, <code>ToolContext</code>,
+            embedded manifests, and CI/CD release pipeline.
+          </p>
+        </a>
+
+        <a class="cyber-card" href="development.html">
+          <div class="card-eyebrow">Build // Developers</div>
+          <h3 class="card-title">Developer Guide →</h3>
+          <p class="card-desc">
+            Build your own C# 7.3 / <code>net481</code> module, validate your <code>manifest.json</code>,
+            and open a Pull Request.
+          </p>
+        </a>
+      </div>
+
+      <h2 id="issues-and-bots">Issues, Improvements &amp; Other Local Bots</h2>
+      <p>
+        Found a bug, have an improvement for an existing module, or want to suggest a brand-new tool?
+        Please use <a href="https://github.com/hitmanptz/StreamerBot-StreamTools/issues" target="_blank" rel="noopener">GitHub Issues</a>
+        so all feedback can be tracked openly.
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-title">// Requesting Another Local Bot</div>
+        <p>
+          StreamTool is currently built for <strong>Streamer.bot</strong>. If you would like these tools
+          to support another local bot—such as <strong>Mix It Up</strong>—please open a request on
+          <a href="https://github.com/hitmanptz/StreamerBot-StreamTools/issues" target="_blank" rel="noopener">GitHub Issues</a>.
+        </p>
+      </div>
+
+      <h2 id="support-and-credits">Support, Updates &amp; Credits</h2>
+      <p>
+        Follow release updates or support ongoing development on Ko-fi:
+        <a href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">https://ko-fi.com/hitmanptz</a>.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Creator</th>
+              <th>Contribution</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>HitmanptZ</strong></td>
+              <td>Author and maintainer of StreamTool, core host, and built-in modules.</td>
+            </tr>
+            <tr>
+              <td><strong>nate1280</strong></td>
+              <td>Creator and developer of <a href="https://streamer.bot/" target="_blank" rel="noopener">Streamer.bot</a>.</td>
+            </tr>
+            <tr>
+              <td><strong>PeterTTX</strong></td>
+              <td>Creator of the Auto Shoutout action integrated with StreamTool.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="page-nav">
+        <div></div>
+        <a class="page-nav-link next" href="installation.html">
+          <span class="page-nav-label">Next //</span>
+          <span class="page-nav-title">Installation &amp; Setup →</span>
+        </a>
+      </div>
+
+      <footer class="docs-footer">
+        <span>STREAMTOOL // MIT LICENSE © 2026 HITMANPTZ</span>
+        <span>UPDATES: <a href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">KO-FI.COM/HITMANPTZ</a></span>
+      </footer>
+    </main>
+
+    <aside class="toc-sidebar" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <ul id="tocList" class="toc-list"></ul>
+    </aside>
+  </div>
+
+  <script src="assets/js/docs.js"></script>
+</body>
+</html>

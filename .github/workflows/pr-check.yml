@@ -1,0 +1,33 @@
+name: PR Manifest & Build Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'CPHInline.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Validate manifests & build StreamTools.dll
+        shell: pwsh
+        run: ./scripts/build-release.ps1 -Configuration Release -OutDir dist
+
+      - name: Post module manifest summary to workflow summary
+        shell: pwsh
+        run: |
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Validated Modules"
+          Get-Content dist/MODULES.md | Add-Content -Path $env:GITHUB_STEP_SUMMARY

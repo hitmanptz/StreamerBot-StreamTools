@@ -1,0 +1,52 @@
+param(
+    [string]$Configuration = "Release",
+    [string]$OutDir = "dist"
+)
+
+$ErrorActionPreference = "Stop"
+
+# 1. Validate every module folder has a valid manifest.json
+$moduleDirs = Get-ChildItem -Path "src/Modules" -Directory
+if ($moduleDirs.Count -eq 0) {
+    throw "No module directories found in src/Modules."
+}
+
+$manifestSummary = @()
+foreach ($dir in $moduleDirs) {
+    $manifestPath = Join-Path $dir.FullName "manifest.json"
+    if (-not (Test-Path $manifestPath)) {
+        throw "Missing manifest.json in module folder: $($dir.Name)"
+    }
+
+    $json = Get-Content $manifestPath -Raw | ConvertFrom-Json
+    if ([string]::IsNullOrWhiteSpace($json.name) -or
+        [string]::IsNullOrWhiteSpace($json.version) -or
+        [string]::IsNullOrWhiteSpace($json.author)) {
+        throw "Invalid manifest.json in $($dir.Name): 'name', 'version', and 'author' are required."
+    }
+
+    $collabs = if ($json.collaborators -and $json.collaborators.Count -gt 0) {
+        $json.collaborators -join ", "
+    } else {
+        "None"
+    }
+    $manifestSummary += "- **$($json.name)** v$($json.version) by $($json.author) (Collaborators: $collabs)"
+}
+
+# 2. Build the main DLL
+if (Test-Path $OutDir) {
+    Remove-Item -Path $OutDir -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+dotnet build "src/StreamTools.csproj" -c $Configuration -o $OutDir
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet build failed with exit code $LASTEXITCODE"
+}
+
+# Keep only StreamTools.dll in dist/ (Newtonsoft.Json is already provided by Streamer.bot)
+Get-ChildItem -Path $OutDir -Exclude "StreamTools.dll" | Remove-Item -Force
+
+# 3. Write module manifest summary for GitHub Release notes
+$manifestSummary -join "`n" | Set-Content (Join-Path $OutDir "MODULES.md") -Encoding UTF8
+Write-Host "Built $OutDir/StreamTools.dll with $($moduleDirs.Count) modules."
