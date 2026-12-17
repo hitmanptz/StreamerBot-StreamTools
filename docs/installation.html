@@ -125,6 +125,14 @@
             </div>
             <pre><code>&lt;Streamer.bot Folder&gt;\dlls\StreamTools.dll</code></pre>
           </div>
+          <div class="callout warning">
+            <div class="callout-title">// Folder Might Not Exist</div>
+            <p>
+              The <code>dlls</code> folder inside your Streamer.bot directory might not exist yet on a fresh
+              installation. If it does not exist, simply <strong>create the <code>dlls</code> folder</strong>
+              manually before copying <code>StreamTools.dll</code> into it.
+            </p>
+          </div>
           <div class="callout">
             <div class="callout-title">// Note on Dependencies</div>
             <p>
@@ -240,17 +248,19 @@ public bool RecordOutgoingRaid() =&gt; RecordRaid("outgoing");</code></pre>
 
       <h2 id="data-location">Where Data Is Stored</h2>
       <p>
-        All StreamTool modules store their local JSON files in a dedicated folder inside your Streamer.bot installation:
+        By default, StreamTool modules store their local JSON files in Streamer.bot's <code>Data</code> folder
+        (Auto Shoutouts uses the <code>PeterTTX_Data</code> subfolder for compatibility with the PeterTTX action):
       </p>
       <div class="code-block">
         <div class="code-header">
           <span>Data Directory // Auto-Created</span>
           <button class="copy-btn" type="button">Copy</button>
         </div>
-        <pre><code>&lt;Streamer.bot Folder&gt;\Data\PeterTTX_Data\
-├── auto_shoutout.json
-├── auto_shoutout.json.bak
-└── raid_history.json</code></pre>
+        <pre><code>&lt;Streamer.bot Folder&gt;\Data\
+├── raid_history.json
+└── PeterTTX_Data\
+    ├── auto_shoutout.json
+    └── auto_shoutout.json.bak</code></pre>
       </div>
 
       <h2 id="troubleshooting">Troubleshooting</h2>

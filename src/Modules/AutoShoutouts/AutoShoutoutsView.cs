@@ -34,7 +34,7 @@ namespace StreamTools.Modules.AutoShoutouts
         public AutoShoutoutsView(ToolContext context)
         {
             this.context = context;
-            store = new AutoShoutoutsStore(Path.Combine(context.DataFolder, "auto_shoutout.json"));
+            store = new AutoShoutoutsStore(Path.Combine(context.DataFolder, "PeterTTX_Data", "auto_shoutout.json"));
             list.Columns.Add("Streamer", 340);
             list.Columns.Add("Twitch user ID", 180);
 
