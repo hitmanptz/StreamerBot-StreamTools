@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Included Modules — StreamTool Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/cyberpunk-docs.css">
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menuToggle" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="brand" href="index.html">
+        <span class="brand-mark">ST</span>
+        <span>StreamTool</span>
+      </a>
+      <span class="brand-tag">SB 1.0+ // DOCS</span>
+    </div>
+    <div class="header-right">
+      <div class="search-box">
+        <input id="docSearch" class="search-input" type="search" placeholder="Search docs..." autocomplete="off">
+        <span class="search-kbd">/</span>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+      <a class="header-link" href="https://github.com/hitmanptz/StreamerBot-StreamTools" target="_blank" rel="noopener">GitHub</a>
+      <a class="header-link kofi" href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">Ko-fi</a>
+    </div>
+  </header>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <div class="docs-shell">
+    <aside id="docsSidebar" class="sidebar">
+      <div class="sidebar-status">
+        <span class="status-dot"></span>
+        <span>SYS.ONLINE // NET481</span>
+      </div>
+
+      <nav aria-label="Documentation navigation">
+        <div class="nav-group">
+          <div class="nav-group-title">Get Started</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="index.html">Introduction</a></li>
+            <li><a class="nav-link" href="installation.html">Installation &amp; Setup</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Modules</div>
+          <ul class="nav-list">
+            <li><a class="nav-link active" href="modules.html">Included Modules <span class="nav-badge">2</span></a></li>
+            <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Architecture</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="architecture.html">Project Structure</a></li>
+            <li><a class="nav-link" href="architecture.html#core-api">Core Host &amp; API</a></li>
+            <li><a class="nav-link" href="architecture.html#build-pipeline">Build &amp; Release</a></li>
+          </ul>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Developer Guide</div>
+          <ul class="nav-list">
+            <li><a class="nav-link" href="development.html">Create a Module</a></li>
+            <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
+          </ul>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div class="breadcrumbs">
+        <span>Modules</span>
+        <span class="sep">/</span>
+        <span class="current">Included Modules</span>
+      </div>
+
+      <h1 class="page-title">Included Modules</h1>
+      <p class="page-lead">
+        StreamTool automatically discovers every <code>IToolModule</code> compiled into <code>StreamTools.dll</code>
+        and renders each one as its own tab inside the Stream Tools window, followed by the built-in <strong>About</strong> tab.
+      </p>
+
+      <div class="callout warning">
+        <div class="callout-title">// Action Requirements Notice</div>
+        <p>
+          Some modules are purely visual/management interfaces for data files that a <strong>Streamer.bot action</strong>
+          reads or writes during your stream. Check each module's <strong>Bot Action Requirement</strong> below
+          and see <a href="installation.html#import-actions">Importing Module Actions</a> for setup instructions.
+        </p>
+      </div>
+
+      <h2 id="auto-shoutouts">Auto Shoutouts</h2>
+      <p>
+        <span class="pill">v1.0</span>
+        <span class="pill yellow">Author: HitmanptZ</span>
+        <span class="pill red">Requires Action: actions/auto-shoutout.sb</span>
+      </p>
+      <p>
+        Manage your list of regular streamers who should receive an automatic shoutout when they chat in your channel—without
+        manually looking up Twitch User IDs or editing JSON files by hand.
+      </p>
+
+      <h3 id="auto-shoutouts-features">Capabilities</h3>
+      <ul>
+        <li><strong>Live Twitch Lookup:</strong> Enter a Twitch username (e.g., <code>PeterTTX</code>; leading <code>@</code> is stripped automatically). StreamTool queries Twitch through Streamer.bot's <code>CPH.TwitchGetUserInfoByLogin</code> and stores the permanent numeric Twitch User ID.</li>
+        <li><strong>Instant Safe Persistence:</strong> Adding or removing a streamer saves immediately using atomic file replacement (<code>.tmp</code> → <code>auto_shoutout.json</code>) and maintains a <code>.bak</code> backup file.</li>
+        <li><strong>Safe Error Handling:</strong> If <code>auto_shoutout.json</code> contains invalid JSON, the file is left untouched and an actionable status message is displayed.</li>
+        <li><strong>Confirmation on Removal:</strong> Selecting a streamer and clicking <strong>Remove selected</strong> prompts for confirmation before updating the list.</li>
+      </ul>
+
+      <h3 id="auto-shoutouts-action">Required Streamer.bot Action</h3>
+      <p>
+        To trigger shoutouts automatically in chat, import <code>actions/auto-shoutout.sb</code> (originally created by
+        <strong>PeterTTX</strong>) into Streamer.bot. The action reads the exact same
+        <code>Data\PeterTTX_Data\auto_shoutout.json</code> file managed by this module.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>JSON // auto_shoutout.json Format</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>["12345678", "87654321", "44556677"]</code></pre>
+      </div>
+
+      <h2 id="raid-stats">Raid Stats</h2>
+      <p>
+        <span class="pill">v1.0</span>
+        <span class="pill yellow">Author: HitmanptZ</span>
+        <span class="pill yellow">Requires Triggers: Incoming &amp; Outgoing Raid</span>
+      </p>
+      <p>
+        Track your private lifetime raid history inside Streamer.bot. See who has raided you, who you have raided,
+        how many viewers were exchanged, and when the last raid happened—all searchable and sortable.
+      </p>
+
+      <h3 id="raid-stats-columns">Displayed Columns</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Streamer</code></td>
+              <td>Display name / login of the raiding or raided broadcaster.</td>
+            </tr>
+            <tr>
+              <td><code>Raids sent</code> / <code>Raids received</code></td>
+              <td>Total number of outgoing raids sent to and incoming raids received from this streamer.</td>
+            </tr>
+            <tr>
+              <td><code>Viewers sent</code> / <code>Viewers received</code></td>
+              <td>Cumulative viewer totals across all recorded raids (totals, not unique individuals).</td>
+            </tr>
+            <tr>
+              <td><code>Last sent</code> / <code>Last received</code></td>
+              <td>Local timestamp of the most recent outgoing and incoming raid.</td>
+            </tr>
+            <tr>
+              <td><code>Twitch ID</code></td>
+              <td>Permanent Twitch user ID for the broadcaster.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="raid-stats-triggers">Required Streamer.bot Triggers</h3>
+      <p>
+        Raid Stats reads from <code>Data\raid_history.json</code>. To populate it automatically,
+        connect your Streamer.bot Twitch raid triggers to the methods in <code>CPHInline.cs</code>:
+      </p>
+      <ul>
+        <li><strong>Incoming Raid trigger</strong> → calls <code>RecordIncomingRaid()</code></li>
+        <li><strong>Outgoing Raid / Raid Ended trigger</strong> → calls <code>RecordOutgoingRaid()</code></li>
+      </ul>
+      <p>
+        Events flagged with <code>isTest = true</code> or <code>isFromSharedChatGuest = true</code> are skipped automatically.
+      </p>
+
+      <h2 id="about-tab">About Tab (Built-In)</h2>
+      <p>
+        <span class="pill green">Core Host Feature</span>
+      </p>
+      <p>
+        The <strong>About</strong> tab is rendered automatically by <code>AboutModulesView</code> as the final tab in
+        <code>StreamToolsWindow</code>. It inspects every loaded module's embedded <code>manifest.json</code> and displays:
+      </p>
+      <ul>
+        <li>Module name, version, primary author, and collaborators list.</li>
+        <li>Current <code>StreamTools Host</code> assembly version and total loaded module count.</li>
+      </ul>
+
+      <div class="page-nav">
+        <a class="page-nav-link" href="installation.html">
+          <span class="page-nav-label">// Previous</span>
+          <span class="page-nav-title">← Installation &amp; Setup</span>
+        </a>
+        <a class="page-nav-link next" href="architecture.html">
+          <span class="page-nav-label">Next //</span>
+          <span class="page-nav-title">Project Structure →</span>
+        </a>
+      </div>
+
+      <footer class="docs-footer">
+        <span>STREAMTOOL // MIT LICENSE © 2026 HITMANPTZ</span>
+        <span>UPDATES: <a href="https://ko-fi.com/hitmanptz" target="_blank" rel="noopener">KO-FI.COM/HITMANPTZ</a></span>
+      </footer>
+    </main>
+
+    <aside class="toc-sidebar" aria-label="On this page">
+      <div class="toc-title">On This Page</div>
+      <ul id="tocList" class="toc-list"></ul>
+    </aside>
+  </div>
+
+  <script src="assets/js/docs.js"></script>
+</body>
+</html>

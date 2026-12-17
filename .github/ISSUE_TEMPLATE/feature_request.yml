@@ -31,7 +31,7 @@ body:
     id: streamerbot_integration
     attributes:
       label: Streamer.bot Triggers, Actions & Data Files
-      description: List any Streamer.bot triggers/actions required (e.g., via `CPHInline.cs` methods) and any JSON/data files read or written under `Data/PeterTTX_Data`.
+      description: List any Streamer.bot triggers/actions required (e.g., via `CPHInline.cs` methods) and any JSON/data files read or written under `Data`.
       placeholder: |
         - Triggers/Methods: e.g., Channel Point Redemption -> `CPHInline.RecordRedemption()`
         - Data files: e.g., `redemptions.json`
