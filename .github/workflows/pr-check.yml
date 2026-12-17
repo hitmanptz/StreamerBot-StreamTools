@@ -3,10 +3,6 @@ name: PR Manifest & Build Check
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'scripts/**'
-      - 'CPHInline.cs'
 
 permissions:
   contents: read
