@@ -10,6 +10,7 @@ These are tools I originally built for my own streams and am making available to
 
 StreamTool opens a clean, tabbed interface directly from Streamer.bot and currently includes:
 
+- **Action Paywall** – Configure Twitch subscriber tier and Channel Point paywall rules for any Streamer.bot action, with existing action discovery, group filtering, read-only wiring status checks, role bypasses, and customizable denial messages.
 - **Auto Shoutouts** – Manage your list of regular streamers for automatic shoutouts with Twitch username lookup and instant saving.
 - **Raid Stats** – Keep a private lifetime log of incoming and outgoing raids, including raids sent/received, total viewers sent/received, timestamps, search, and column sorting.
 - **About** – View loaded modules, versions, and author credits directly inside the tool window.

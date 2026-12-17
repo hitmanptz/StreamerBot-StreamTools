@@ -1,12 +1,63 @@
 using System;
 using System.Globalization;
 using StreamTools.Core;
+using StreamTools.Modules.ActionPaywall;
 using StreamTools.Modules.RaidStats;
 
 public class CPHInline
 {
     public bool RecordIncomingRaid() => RecordRaid("incoming");
     public bool RecordOutgoingRaid() => RecordRaid("outgoing");
+
+    public bool CheckPaywall()
+    {
+        try
+        {
+            return PaywallEvaluator.Evaluate(
+                StreamToolsHost.DataFolder,
+                new PaywallRuntime
+                {
+                    GetArg = Argument,
+                    ResolveUserIdByLogin = login =>
+                    {
+                        var ext = CPH.TwitchGetExtendedUserInfoByLogin(login);
+                        if (ext != null && !string.IsNullOrWhiteSpace(ext.UserId))
+                            return ext.UserId;
+                        var basic = CPH.TwitchGetUserInfoByLogin(login);
+                        return basic == null ? "" : basic.UserId;
+                    },
+                    ResolveUserStatus = (userId, userLogin) =>
+                    {
+                        string rawTier;
+                        bool isSubscribed = CPH.TwitchIsUserSubscribed(userId, out rawTier);
+                        var info = CPH.TwitchGetUserInfoById(userId);
+                        var broadcaster = CPH.TwitchGetBroadcaster();
+                        bool isBroadcaster = broadcaster != null &&
+                            string.Equals(broadcaster.UserId, userId, StringComparison.OrdinalIgnoreCase);
+
+                        return new PaywallUserStatus
+                        {
+                            UserId = userId,
+                            IsBroadcaster = isBroadcaster,
+                            IsModerator = info != null && info.IsModerator,
+                            IsVip = info != null && info.IsVip,
+                            IsSubscribed = isSubscribed,
+                            RawSubTier = rawTier
+                        };
+                    },
+                    CancelRedemption = (rewardId, redemptionId) => CPH.TwitchRedemptionCancel(rewardId, redemptionId),
+                    FulfillRedemption = (rewardId, redemptionId) => CPH.TwitchRedemptionFulfill(rewardId, redemptionId),
+                    SendMessage = msg => CPH.SendMessage(msg),
+                    LogInfo = msg => CPH.LogInfo(msg),
+                    LogWarn = msg => CPH.LogWarn(msg)
+                });
+        }
+        catch (Exception ex)
+        {
+            CPH.LogError("[Stream Tools] Paywall check failed: " + ex);
+            return false;
+        }
+    }
 
     private string Argument(string name)
     {
@@ -46,7 +97,8 @@ public class CPHInline
                 var u = CPH.TwitchGetUserInfoById(id);
                 return u == null ? null : new ToolUser(u.UserId, u.UserName);
             },
-            msg => CPH.LogError("[Stream Tools] " + msg)
+            msg => CPH.LogError("[Stream Tools] " + msg),
+            () => StreamToolsHost.ReadActionsFromProxy(CPH)
         );
         return true;
     }
