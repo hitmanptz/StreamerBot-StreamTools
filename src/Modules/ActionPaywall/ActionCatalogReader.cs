@@ -12,9 +12,7 @@ namespace StreamTools.Modules.ActionPaywall
     {
         Unknown,
         NotWired,
-        WiredDirect,
-        WiredViaAction,
-        CheckerAction
+        Wired
     }
 
     public sealed class DiscoveredAction
@@ -26,7 +24,6 @@ namespace StreamTools.Modules.ActionPaywall
         public bool HasCommandTrigger { get; set; }
         public bool HasRewardTrigger { get; set; }
         public ActionWiringStatus WiringStatus { get; set; }
-        public string WiredVia { get; set; }
 
         public DiscoveredAction()
         {
@@ -35,7 +32,6 @@ namespace StreamTools.Modules.ActionPaywall
             Group = "";
             Enabled = true;
             WiringStatus = ActionWiringStatus.Unknown;
-            WiredVia = "";
         }
 
         public string TriggersLabel
@@ -55,9 +51,7 @@ namespace StreamTools.Modules.ActionPaywall
             {
                 switch (WiringStatus)
                 {
-                    case ActionWiringStatus.WiredDirect: return "Wired (Method)";
-                    case ActionWiringStatus.WiredViaAction: return "Wired (Action)";
-                    case ActionWiringStatus.CheckerAction: return "Checker Action";
+                    case ActionWiringStatus.Wired: return "Wired";
                     case ActionWiringStatus.NotWired: return "Not wired";
                     default: return "Unknown";
                 }
@@ -88,39 +82,12 @@ namespace StreamTools.Modules.ActionPaywall
     public static class ActionCatalogReader
     {
         private const int CommandTriggerType = 401;
-        private const int RewardTriggerType = 109;
         private const int ExecuteMethodSubActionType = 99998;
         private const int ExecuteCodeSubActionType = 99999;
 
-        private sealed class ParsedFileAction
-        {
-            public string Id { get; set; }
-            public string Name { get; set; }
-            public string Group { get; set; }
-            public bool Enabled { get; set; }
-            public bool HasCommandTrigger { get; set; }
-            public bool HasRewardTrigger { get; set; }
-            public bool CallsCheckMethodDirectly { get; set; }
-            public bool CallsEvaluatorInline { get; set; }
-            public int EnabledSubActionCount { get; set; }
-            public HashSet<string> ReferencedActionIds { get; private set; }
-            public HashSet<string> ReferencedActionNames { get; private set; }
-
-            public ParsedFileAction()
-            {
-                Id = "";
-                Name = "";
-                Group = "";
-                Enabled = true;
-                ReferencedActionIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                ReferencedActionNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            }
-        }
-
         public static ActionCatalogResult Load(
             string dataFolder,
-            Func<IList<ToolAction>> liveProvider,
-            string checkerActionName)
+            Func<IList<ToolAction>> liveProvider)
         {
             var liveActions = new List<ToolAction>();
             string warning = "";
@@ -151,7 +118,7 @@ namespace StreamTools.Modules.ActionPaywall
             {
                 try
                 {
-                    fileActions = ReadActionsFile(actionsJsonPath, checkerActionName);
+                    fileActions = ReadActionsFile(actionsJsonPath);
                 }
                 catch (Exception ex)
                 {
@@ -167,7 +134,7 @@ namespace StreamTools.Modules.ActionPaywall
             return new ActionCatalogResult(merged, usedLive, usedFile, warning);
         }
 
-        public static List<DiscoveredAction> ReadActionsFile(string actionsJsonPath, string checkerActionName)
+        public static List<DiscoveredAction> ReadActionsFile(string actionsJsonPath)
         {
             string raw;
             using (var stream = new FileStream(
@@ -190,7 +157,7 @@ namespace StreamTools.Modules.ActionPaywall
             if (actionsArray == null)
                 return new List<DiscoveredAction>();
 
-            var parsed = new List<ParsedFileAction>();
+            var results = new List<DiscoveredAction>();
             foreach (var item in actionsArray)
             {
                 var obj = item as JObject;
@@ -199,122 +166,25 @@ namespace StreamTools.Modules.ActionPaywall
                 string name = ReadString(obj, "name");
                 if (string.IsNullOrWhiteSpace(name)) continue;
 
-                var entry = new ParsedFileAction
+                var action = new DiscoveredAction
                 {
                     Id = ReadString(obj, "id"),
                     Name = name.Trim(),
                     Group = ReadString(obj, "group").Trim(),
-                    Enabled = ReadBool(obj, "enabled", true)
+                    Enabled = ReadBool(obj, "enabled", true),
+                    WiringStatus = HasPaywallSubAction(obj["subActions"] as JArray)
+                        ? ActionWiringStatus.Wired
+                        : ActionWiringStatus.NotWired
                 };
 
-                InspectTriggers(obj["triggers"] as JArray, entry);
-                InspectSubActions(obj["subActions"] as JArray, entry);
-                parsed.Add(entry);
-            }
-
-            // Pass 1: Identify dedicated checker actions so actions calling them show as Wired (Action)
-            string configuredChecker = (checkerActionName ?? "").Trim();
-            var checkerIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var checkerNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (!string.IsNullOrWhiteSpace(configuredChecker))
-                checkerNames.Add(configuredChecker);
-            checkerNames.Add("Action Paywall Check");
-            checkerNames.Add("Soundboard Permission Check");
-
-            foreach (var entry in parsed)
-            {
-                if (IsDedicatedChecker(entry, configuredChecker))
-                {
-                    if (!string.IsNullOrWhiteSpace(entry.Id))
-                        checkerIds[entry.Id] = entry.Name;
-                    checkerNames.Add(entry.Name);
-                }
-            }
-
-            // Pass 2: Build DiscoveredAction list with wiring status
-            var results = new List<DiscoveredAction>(parsed.Count);
-            foreach (var entry in parsed)
-            {
-                var status = ActionWiringStatus.NotWired;
-                string wiredVia = "";
-
-                if (IsDedicatedChecker(entry, configuredChecker))
-                {
-                    status = ActionWiringStatus.CheckerAction;
-                    wiredVia = entry.Name;
-                }
-                else if (entry.CallsCheckMethodDirectly || entry.CallsEvaluatorInline)
-                {
-                    status = ActionWiringStatus.WiredDirect;
-                    wiredVia = "CheckPaywall";
-                }
-                else
-                {
-                    string matchedChecker = FindMatchedChecker(entry, checkerIds, checkerNames);
-                    if (!string.IsNullOrEmpty(matchedChecker))
-                    {
-                        status = ActionWiringStatus.WiredViaAction;
-                        wiredVia = matchedChecker;
-                    }
-                }
-
-                results.Add(new DiscoveredAction
-                {
-                    Id = entry.Id,
-                    Name = entry.Name,
-                    Group = entry.Group,
-                    Enabled = entry.Enabled,
-                    HasCommandTrigger = entry.HasCommandTrigger,
-                    HasRewardTrigger = entry.HasRewardTrigger,
-                    WiringStatus = status,
-                    WiredVia = wiredVia
-                });
+                InspectTriggers(obj["triggers"] as JArray, action);
+                results.Add(action);
             }
 
             return results
                 .OrderBy(a => a.Group, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-        }
-
-        private static bool IsDedicatedChecker(ParsedFileAction entry, string configuredChecker)
-        {
-            if (!string.IsNullOrWhiteSpace(configuredChecker) &&
-                string.Equals(entry.Name, configuredChecker, StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            if (string.Equals(entry.Name, "Action Paywall Check", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            if ((entry.CallsCheckMethodDirectly || entry.CallsEvaluatorInline) &&
-                !entry.HasCommandTrigger &&
-                !entry.HasRewardTrigger &&
-                entry.EnabledSubActionCount <= 2)
-                return true;
-
-            return false;
-        }
-
-        private static string FindMatchedChecker(
-            ParsedFileAction entry,
-            Dictionary<string, string> checkerIds,
-            HashSet<string> checkerNames)
-        {
-            foreach (var refId in entry.ReferencedActionIds)
-            {
-                string checkerName;
-                if (checkerIds.TryGetValue(refId, out checkerName))
-                    return checkerName;
-            }
-
-            foreach (var refName in entry.ReferencedActionNames)
-            {
-                if (checkerNames.Contains(refName))
-                    return refName;
-            }
-
-            return "";
         }
 
         private static List<DiscoveredAction> MergeActions(
@@ -363,8 +233,7 @@ namespace StreamTools.Modules.ActionPaywall
                         Enabled = live.Enabled,
                         HasCommandTrigger = fromFile.HasCommandTrigger,
                         HasRewardTrigger = fromFile.HasRewardTrigger,
-                        WiringStatus = fromFile.WiringStatus,
-                        WiredVia = fromFile.WiredVia
+                        WiringStatus = fromFile.WiringStatus
                     });
                 }
                 else
@@ -426,7 +295,7 @@ namespace StreamTools.Modules.ActionPaywall
             return null;
         }
 
-        private static void InspectTriggers(JArray triggers, ParsedFileAction entry)
+        private static void InspectTriggers(JArray triggers, DiscoveredAction action)
         {
             if (triggers == null) return;
 
@@ -437,16 +306,16 @@ namespace StreamTools.Modules.ActionPaywall
                 if (!ReadBool(obj, "enabled", true)) continue;
 
                 int type = ReadInt(obj, "type", -1);
-                if (type == CommandTriggerType || obj["commandId"] != null)
-                    entry.HasCommandTrigger = true;
-                if (type == RewardTriggerType || obj["rewardId"] != null)
-                    entry.HasRewardTrigger = true;
+                if (type == CommandTriggerType || HasProperty(obj, "commandId") || HasProperty(obj, "commandIds"))
+                    action.HasCommandTrigger = true;
+                if (HasProperty(obj, "rewardId") || HasProperty(obj, "rewardIds"))
+                    action.HasRewardTrigger = true;
             }
         }
 
-        private static void InspectSubActions(JArray subActions, ParsedFileAction entry)
+        private static bool HasPaywallSubAction(JArray subActions)
         {
-            if (subActions == null) return;
+            if (subActions == null) return false;
 
             foreach (var token in subActions)
             {
@@ -457,41 +326,31 @@ namespace StreamTools.Modules.ActionPaywall
                 var nested = obj["subActions"] as JArray;
                 if (nested != null && nested.Count > 0)
                 {
-                    InspectSubActions(nested, entry);
+                    if (HasPaywallSubAction(nested))
+                        return true;
                     continue;
                 }
-
-                entry.EnabledSubActionCount++;
 
                 int type = ReadInt(obj, "type", -1);
                 if (type == ExecuteMethodSubActionType)
                 {
                     string method = ReadString(obj, "method").Trim();
                     if (string.Equals(method, "CheckPaywall", StringComparison.OrdinalIgnoreCase))
-                        entry.CallsCheckMethodDirectly = true;
+                        return true;
                 }
                 else if (type == ExecuteCodeSubActionType)
                 {
                     string code = DecodeCode(obj);
                     if (!string.IsNullOrEmpty(code) &&
                         code.IndexOf("StreamToolsHost.OpenWindow", StringComparison.OrdinalIgnoreCase) < 0 &&
-                        (code.IndexOf("PaywallEvaluator.Evaluate", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                         code.IndexOf("SoundboardCheck", StringComparison.OrdinalIgnoreCase) >= 0))
+                        code.IndexOf("PaywallEvaluator.Evaluate", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        entry.CallsEvaluatorInline = true;
+                        return true;
                     }
                 }
-                else
-                {
-                    string refActionId = ReadString(obj, "actionId").Trim();
-                    if (!string.IsNullOrWhiteSpace(refActionId))
-                        entry.ReferencedActionIds.Add(refActionId);
-
-                    string refActionName = ReadString(obj, "actionName").Trim();
-                    if (!string.IsNullOrWhiteSpace(refActionName))
-                        entry.ReferencedActionNames.Add(refActionName);
-                }
             }
+
+            return false;
         }
 
         private static string DecodeCode(JObject subAction)
@@ -513,6 +372,12 @@ namespace StreamTools.Modules.ActionPaywall
             {
                 return "";
             }
+        }
+
+        private static bool HasProperty(JObject obj, string key)
+        {
+            JToken token;
+            return obj.TryGetValue(key, StringComparison.OrdinalIgnoreCase, out token);
         }
 
         private static string ReadString(JObject obj, string key)

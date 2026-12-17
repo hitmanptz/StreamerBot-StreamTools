@@ -114,8 +114,8 @@
       <h3 id="action-paywall-features">Capabilities</h3>
       <ul>
         <li><strong>Existing Action Discovery:</strong> Reads your configured Streamer.bot actions (via the live API and read-only inspection of <code>actions.json</code>), with group filtering and search so you can select existing actions directly.</li>
-        <li><strong>Read-Only Wired Status:</strong> Displays each action's triggers (<code>Reward + Command</code>, <code>Reward</code>, <code>Command</code>) and whether it already calls <code>CheckPaywall</code> or your shared checker action—without ever modifying Streamer.bot's internal files.</li>
-        <li><strong>Flexible Tier Rules:</strong> Configure both <em>Points Access</em> (minimum tier to redeem via Channel Points, or Disabled) and <em>Free Access</em> (minimum tier for free chat commands and automatic Channel Point refunds, or Never Free / Always Paid).</li>
+        <li><strong>Read-Only Wired Status:</strong> Displays each action's triggers (<code>Reward + Command</code>, <code>Reward</code>, <code>Command</code>) and whether it already calls <code>CheckPaywall</code>—without ever modifying Streamer.bot's internal files.</li>
+        <li><strong>Flexible Tier Rules:</strong> Works with actions triggered by a <strong>Channel Point reward</strong>, a <strong>chat command</strong>, or <strong>both</strong>. Configure <em>Points Access</em> (minimum tier to redeem via Channel Points, or Disabled) and <em>Free Access</em> (minimum tier for automatic Channel Point refunds and/or free chat commands, or Never Free / Always Paid).</li>
         <li><strong>Configurable Default Policy &amp; Bypasses:</strong> Choose whether unlisted actions run freely or inherit a default rule, and toggle independent bypasses for Broadcaster, Moderators, and VIPs (bypassed users can trigger even Always Paid commands and receive automatic reward refunds).</li>
         <li><strong>Editable Chat Denial Templates:</strong> Customize every denial reply using <code>{user}</code>, <code>{action}</code>, <code>{tier}</code>, <code>{pointsTier}</code>, and <code>{freeTier}</code> placeholders, or leave a template blank to deny silently.</li>
         <li><strong>Non-Viewer Triggers Bypass Automatically:</strong> Stream Deck buttons, hotkeys, test triggers, and direct API calls bypass paywall checks automatically.</li>
@@ -123,9 +123,10 @@
 
       <h3 id="action-paywall-wiring">How It Works in Streamer.bot</h3>
       <p>
-        Create your action, chat command, and optional Channel Point reward in Streamer.bot as usual, then add
-        <strong>Core → C# → Execute C# Method → <code>CheckPaywall</code></strong> (or call a shared check action like
-        <code>Soundboard Permission Check</code>) as the first sub-action. Manage all rules, defaults, bypasses, and chat
+        Create your action in Streamer.bot with a <strong>Channel Point reward</strong>, a <strong>chat command</strong>,
+        or <strong>both</strong> as triggers (neither is mandatory on its own), then add
+        <strong>Core → C# → Execute C# Method → <code>CheckPaywall</code></strong> (leaving <em>Save Result to Variable</em>
+        unchecked) as the first sub-action—no extra helper action is needed. Manage all rules, defaults, bypasses, and chat
         messages from the <strong>Action Paywall</strong> tab in Stream Tools—saved atomically to
         <code>Data\action_paywall.json</code>.
       </p>
@@ -143,8 +144,7 @@
     "defaultMinFreeTier": 1000,
     "bypassBroadcaster": true,
     "bypassModerators": false,
-    "bypassVips": false,
-    "checkerActionName": "Soundboard Permission Check"
+    "bypassVips": false
   },
   "rules": [
     { "actionName": "Bonk", "minPointsTier": 0, "minFreeTier": 9999, "enabled": true },

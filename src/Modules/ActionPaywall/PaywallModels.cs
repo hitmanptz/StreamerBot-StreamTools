@@ -53,7 +53,6 @@ namespace StreamTools.Modules.ActionPaywall
 
     public sealed class PaywallSettings
     {
-        public const string DefaultCheckerActionName = "Soundboard Permission Check";
         public const string DefaultRewardDeniedMessage = "@{user}, this reward requires {pointsTier}!";
         public const string DefaultRewardDisabledMessage = "@{user}, {action} cannot be redeemed with Channel Points right now.";
         public const string DefaultCommandAlwaysPaidMessage = "@{user}, {action} can only be triggered using Channel Points!";
@@ -78,9 +77,6 @@ namespace StreamTools.Modules.ActionPaywall
         [JsonProperty("bypassVips")]
         public bool BypassVips { get; set; }
 
-        [JsonProperty("checkerActionName")]
-        public string CheckerActionName { get; set; }
-
         [JsonProperty("rewardDeniedMessage")]
         public string RewardDeniedMessage { get; set; }
 
@@ -104,7 +100,6 @@ namespace StreamTools.Modules.ActionPaywall
             BypassBroadcaster = true;
             BypassModerators = false;
             BypassVips = false;
-            CheckerActionName = DefaultCheckerActionName;
             RewardDeniedMessage = DefaultRewardDeniedMessage;
             RewardDisabledMessage = DefaultRewardDisabledMessage;
             CommandAlwaysPaidMessage = DefaultCommandAlwaysPaidMessage;
@@ -118,8 +113,6 @@ namespace StreamTools.Modules.ActionPaywall
                 DefaultMinPointsTier = PaywallTier.Everyone;
             if (!PaywallTier.IsValidTier(DefaultMinFreeTier))
                 DefaultMinFreeTier = PaywallTier.Tier1;
-            if (CheckerActionName == null)
-                CheckerActionName = "";
             if (RewardDeniedMessage == null)
                 RewardDeniedMessage = DefaultRewardDeniedMessage;
             if (RewardDisabledMessage == null)
@@ -142,7 +135,6 @@ namespace StreamTools.Modules.ActionPaywall
                 BypassBroadcaster = BypassBroadcaster,
                 BypassModerators = BypassModerators,
                 BypassVips = BypassVips,
-                CheckerActionName = CheckerActionName ?? "",
                 RewardDeniedMessage = RewardDeniedMessage ?? "",
                 RewardDisabledMessage = RewardDisabledMessage ?? "",
                 CommandAlwaysPaidMessage = CommandAlwaysPaidMessage ?? "",

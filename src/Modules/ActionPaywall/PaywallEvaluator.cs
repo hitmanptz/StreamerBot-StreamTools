@@ -61,28 +61,16 @@ namespace StreamTools.Modules.ActionPaywall
             }
 
             // 1. Resolve target action name & ID reliably
-            string parentActionName = Arg(runtime, "parentActionName");
-            string actionNameArg = Arg(runtime, "actionName");
-            string parentActionId = Arg(runtime, "parentActionId");
-            string actionIdArg = Arg(runtime, "actionId");
-            string rewardTitle = Arg(runtime, "rewardTitle");
+            string actionNameArg = Arg(runtime, "actionName").Trim();
+            string actionIdArg = Arg(runtime, "actionId").Trim();
+            string rewardTitle = Arg(runtime, "rewardTitle").Trim();
             if (string.IsNullOrWhiteSpace(rewardTitle))
-                rewardTitle = Arg(runtime, "rewardName");
+                rewardTitle = Arg(runtime, "rewardName").Trim();
 
-            string resolvedActionName = !string.IsNullOrWhiteSpace(parentActionName)
-                ? parentActionName.Trim()
-                : actionNameArg.Trim();
-
-            string resolvedActionId = !string.IsNullOrWhiteSpace(parentActionId)
-                ? parentActionId.Trim()
-                : (!string.IsNullOrWhiteSpace(parentActionName) ? "" : actionIdArg.Trim());
-
-            if (IsCheckerActionName(resolvedActionName, settings.CheckerActionName) &&
-                !string.IsNullOrWhiteSpace(rewardTitle))
-            {
-                resolvedActionName = rewardTitle.Trim();
-                resolvedActionId = "";
-            }
+            string resolvedActionName = !string.IsNullOrWhiteSpace(actionNameArg)
+                ? actionNameArg
+                : rewardTitle;
+            string resolvedActionId = actionIdArg;
 
             // 2. Match explicit rule or fall back to global default policy
             var rule = config.FindRule(resolvedActionId, resolvedActionName, isReward ? rewardTitle : "");
@@ -270,19 +258,6 @@ namespace StreamTools.Modules.ActionPaywall
         private static string ReplaceToken(string input, string token, string value)
         {
             return Regex.Replace(input, Regex.Escape(token), value.Replace("$", "$$"), RegexOptions.IgnoreCase);
-        }
-
-        private static bool IsCheckerActionName(string actionName, string configuredCheckerName)
-        {
-            if (string.IsNullOrWhiteSpace(actionName))
-                return false;
-
-            if (!string.IsNullOrWhiteSpace(configuredCheckerName) &&
-                string.Equals(actionName, configuredCheckerName.Trim(), StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return string.Equals(actionName, "Soundboard Permission Check", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(actionName, "Action Paywall Check", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void TryCancelRedemption(PaywallRuntime runtime, string rewardId, string redemptionId, string warnMessage)

@@ -53,7 +53,7 @@ namespace StreamTools.Modules.ActionPaywall
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
             Width = 215,
-            AccessibleName = "Free command and refund tier"
+            AccessibleName = "Free access tier (reward refund or command)"
         };
         private readonly Button saveRuleButton = new Button { Text = "Save rule", AutoSize = true };
         private readonly Button clearEditorButton = new Button { Text = "Clear", AutoSize = true };
@@ -131,7 +131,6 @@ namespace StreamTools.Modules.ActionPaywall
             Text = "VIPs bypass all paywalls",
             AutoSize = true
         };
-        private readonly TextBox checkerActionNameBox = new TextBox { Width = 280, AccessibleName = "Helper check action name" };
         private readonly TextBox rewardDeniedBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Reward denied message" };
         private readonly TextBox rewardDisabledBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Reward disabled message" };
         private readonly TextBox cmdAlwaysPaidBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Command always paid message" };
@@ -206,7 +205,7 @@ namespace StreamTools.Modules.ActionPaywall
 
             layout.Controls.Add(new Label
             {
-                Text = "Manage subscriber & channel point paywalls for your Streamer.bot actions. Changes save immediately.",
+                Text = "Manage subscriber & channel point paywalls for actions triggered by Rewards, Commands, or both. Changes save immediately.",
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 8)
             }, 0, 0);
@@ -402,10 +401,10 @@ namespace StreamTools.Modules.ActionPaywall
             defaultGroup.Controls.Add(defaultLayout);
             stack.Controls.Add(defaultGroup, 0, 0);
 
-            // 2. Role bypasses & wiring group
+            // 2. Role bypasses group
             var bypassGroup = new GroupBox
             {
-                Text = "Role Bypasses & Wiring Detection",
+                Text = "Role Bypasses",
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 Padding = new Padding(10, 8, 10, 8),
@@ -416,25 +415,11 @@ namespace StreamTools.Modules.ActionPaywall
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 ColumnCount = 1,
-                RowCount = 5
+                RowCount = 3
             };
             bypassLayout.Controls.Add(bypassBroadcasterCheck, 0, 0);
             bypassLayout.Controls.Add(bypassModeratorsCheck, 0, 1);
             bypassLayout.Controls.Add(bypassVipsCheck, 0, 2);
-
-            var checkerRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
-            checkerRow.Controls.Add(new Label { Text = "Shared check action name", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            checkerActionNameBox.Margin = new Padding(0, 2, 0, 3);
-            checkerRow.Controls.Add(checkerActionNameBox);
-            bypassLayout.Controls.Add(checkerRow, 0, 3);
-
-            bypassLayout.Controls.Add(new Label
-            {
-                Text = "Optional: Name of a wrapper action (such as 'Soundboard Permission Check') used for Wired detection and reward title fallback.",
-                AutoSize = true,
-                ForeColor = SystemColors.GrayText,
-                Margin = new Padding(2, 2, 0, 0)
-            }, 0, 4);
             bypassGroup.Controls.Add(bypassLayout);
             stack.Controls.Add(bypassGroup, 0, 1);
 
@@ -584,8 +569,7 @@ namespace StreamTools.Modules.ActionPaywall
                 var config = store.Load();
                 var catalog = ActionCatalogReader.Load(
                     context.DataFolder,
-                    context.GetActions,
-                    config.Settings.CheckerActionName);
+                    context.GetActions);
                 return new Tuple<PaywallConfig, ActionCatalogResult>(config, catalog);
             });
 
@@ -849,12 +833,10 @@ namespace StreamTools.Modules.ActionPaywall
 
             if (columnName == "Wired")
             {
-                if (text.StartsWith("Wired", StringComparison.OrdinalIgnoreCase))
+                if (text == "Wired")
                     e.CellStyle.ForeColor = Color.DarkGreen;
                 else if (text == "Not wired")
                     e.CellStyle.ForeColor = Color.Firebrick;
-                else if (text == "Checker Action")
-                    e.CellStyle.ForeColor = Color.DarkGoldenrod;
                 else
                     e.CellStyle.ForeColor = SystemColors.GrayText;
             }
@@ -1004,7 +986,6 @@ namespace StreamTools.Modules.ActionPaywall
             bypassBroadcasterCheck.Checked = settings.BypassBroadcaster;
             bypassModeratorsCheck.Checked = settings.BypassModerators;
             bypassVipsCheck.Checked = settings.BypassVips;
-            checkerActionNameBox.Text = settings.CheckerActionName ?? "";
             rewardDeniedBox.Text = settings.RewardDeniedMessage ?? "";
             rewardDisabledBox.Text = settings.RewardDisabledMessage ?? "";
             cmdAlwaysPaidBox.Text = settings.CommandAlwaysPaidMessage ?? "";
@@ -1052,7 +1033,6 @@ namespace StreamTools.Modules.ActionPaywall
                 BypassBroadcaster = bypassBroadcasterCheck.Checked,
                 BypassModerators = bypassModeratorsCheck.Checked,
                 BypassVips = bypassVipsCheck.Checked,
-                CheckerActionName = (checkerActionNameBox.Text ?? "").Trim(),
                 RewardDeniedMessage = (rewardDeniedBox.Text ?? "").Trim(),
                 RewardDisabledMessage = (rewardDisabledBox.Text ?? "").Trim(),
                 CommandAlwaysPaidMessage = (cmdAlwaysPaidBox.Text ?? "").Trim(),
@@ -1142,7 +1122,6 @@ namespace StreamTools.Modules.ActionPaywall
             bypassBroadcasterCheck.Enabled = enabled;
             bypassModeratorsCheck.Enabled = enabled;
             bypassVipsCheck.Enabled = enabled;
-            checkerActionNameBox.Enabled = enabled;
             rewardDeniedBox.Enabled = enabled;
             rewardDisabledBox.Enabled = enabled;
             cmdAlwaysPaidBox.Enabled = enabled;
