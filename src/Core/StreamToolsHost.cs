@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,6 +22,15 @@ namespace StreamTools.Core
             Func<string, ToolUser> findByLogin,
             Func<string, ToolUser> findById,
             Action<string> logError)
+        {
+            OpenWindow(findByLogin, findById, logError, null);
+        }
+
+        public static void OpenWindow(
+            Func<string, ToolUser> findByLogin,
+            Func<string, ToolUser> findById,
+            Action<string> logError,
+            Func<IList<ToolAction>> getActions)
         {
             lock (WindowLock)
             {
@@ -51,6 +61,7 @@ namespace StreamTools.Core
                         DataFolder = DataFolder,
                         FindByLogin = findByLogin,
                         FindById = findById,
+                        GetActions = getActions,
                         LogError = logError
                     };
 
@@ -76,6 +87,73 @@ namespace StreamTools.Core
             thread.IsBackground = true;
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
+        }
+
+        public static IList<ToolAction> ReadActionsFromProxy(object cph)
+        {
+            var results = new List<ToolAction>();
+            if (cph == null) return results;
+
+            try
+            {
+                var method = FindParameterlessMethod(cph.GetType(), "GetActions");
+                if (method == null) return results;
+
+                var enumerable = method.Invoke(cph, null) as IEnumerable;
+                if (enumerable == null) return results;
+
+                foreach (var item in enumerable)
+                {
+                    if (item == null) continue;
+                    var type = item.GetType();
+                    string name = ReadStringProperty(type, item, "Name");
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+
+                    string id = ReadStringProperty(type, item, "Id");
+                    string group = ReadStringProperty(type, item, "Group");
+                    bool enabled = ReadBoolProperty(type, item, "Enabled", true);
+                    results.Add(new ToolAction(id, name, group, enabled));
+                }
+            }
+            catch
+            {
+                // Fall back cleanly to Data/actions.json when GetActions is unavailable.
+            }
+
+            return results;
+        }
+
+        private static MethodInfo FindParameterlessMethod(Type type, string name)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+            var method = type.GetMethod(name, flags, null, Type.EmptyTypes, null);
+            if (method != null) return method;
+
+            foreach (var iface in type.GetInterfaces())
+            {
+                method = iface.GetMethod(name, flags, null, Type.EmptyTypes, null);
+                if (method != null) return method;
+            }
+
+            return null;
+        }
+
+        private static string ReadStringProperty(Type type, object instance, string propertyName)
+        {
+            var prop = type.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            if (prop == null || !prop.CanRead) return "";
+            var value = prop.GetValue(instance, null);
+            return value == null ? "" : value.ToString();
+        }
+
+        private static bool ReadBoolProperty(Type type, object instance, string propertyName, bool fallback)
+        {
+            var prop = type.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+            if (prop == null || !prop.CanRead) return fallback;
+            var value = prop.GetValue(instance, null);
+            if (value is bool) return (bool)value;
+            bool parsed;
+            return value != null && bool.TryParse(value.ToString(), out parsed) ? parsed : fallback;
         }
 
         private static IEnumerable<IToolModule> DiscoverModules()

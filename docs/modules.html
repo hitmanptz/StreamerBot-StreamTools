@@ -51,7 +51,8 @@
         <div class="nav-group">
           <div class="nav-group-title">Modules</div>
           <ul class="nav-list">
-            <li><a class="nav-link active" href="modules.html">Included Modules <span class="nav-badge">2</span></a></li>
+            <li><a class="nav-link active" href="modules.html">Included Modules <span class="nav-badge">3</span></a></li>
+            <li><a class="nav-link" href="modules.html#action-paywall">Action Paywall</a></li>
             <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
             <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
           </ul>
@@ -97,6 +98,59 @@
           reads or writes during your stream. Check each module's <strong>Bot Action Requirement</strong> below
           and see <a href="installation.html#import-actions">Importing Module Actions</a> for setup instructions.
         </p>
+      </div>
+
+      <h2 id="action-paywall">Action Paywall</h2>
+      <p>
+        <span class="pill">v1.0</span>
+        <span class="pill yellow">Author: HitmanptZ</span>
+        <span class="pill yellow">Requires Sub-Action: CheckPaywall</span>
+      </p>
+      <p>
+        Gate any Streamer.bot action (soundboards, alerts, redeems, chat commands, etc.) behind Twitch subscriber tiers
+        and Channel Point rewards—without editing hardcoded C# dictionaries every time you add a new action.
+      </p>
+
+      <h3 id="action-paywall-features">Capabilities</h3>
+      <ul>
+        <li><strong>Existing Action Discovery:</strong> Reads your configured Streamer.bot actions (via the live API and read-only inspection of <code>actions.json</code>), with group filtering and search so you can select existing actions directly.</li>
+        <li><strong>Read-Only Wired Status:</strong> Displays each action's triggers (<code>Reward + Command</code>, <code>Reward</code>, <code>Command</code>) and whether it already calls <code>CheckPaywall</code> or your shared checker action—without ever modifying Streamer.bot's internal files.</li>
+        <li><strong>Flexible Tier Rules:</strong> Configure both <em>Points Access</em> (minimum tier to redeem via Channel Points, or Disabled) and <em>Free Access</em> (minimum tier for free chat commands and automatic Channel Point refunds, or Never Free / Always Paid).</li>
+        <li><strong>Configurable Default Policy &amp; Bypasses:</strong> Choose whether unlisted actions run freely or inherit a default rule, and toggle independent bypasses for Broadcaster, Moderators, and VIPs (bypassed users can trigger even Always Paid commands and receive automatic reward refunds).</li>
+        <li><strong>Editable Chat Denial Templates:</strong> Customize every denial reply using <code>{user}</code>, <code>{action}</code>, <code>{tier}</code>, <code>{pointsTier}</code>, and <code>{freeTier}</code> placeholders, or leave a template blank to deny silently.</li>
+        <li><strong>Non-Viewer Triggers Bypass Automatically:</strong> Stream Deck buttons, hotkeys, test triggers, and direct API calls bypass paywall checks automatically.</li>
+      </ul>
+
+      <h3 id="action-paywall-wiring">How It Works in Streamer.bot</h3>
+      <p>
+        Create your action, chat command, and optional Channel Point reward in Streamer.bot as usual, then add
+        <strong>Core → C# → Execute C# Method → <code>CheckPaywall</code></strong> (or call a shared check action like
+        <code>Soundboard Permission Check</code>) as the first sub-action. Manage all rules, defaults, bypasses, and chat
+        messages from the <strong>Action Paywall</strong> tab in Stream Tools—saved atomically to
+        <code>Data\action_paywall.json</code>.
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>JSON // action_paywall.json Format</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>{
+  "version": 1,
+  "settings": {
+    "enforceDefaultRule": false,
+    "defaultMinPointsTier": 0,
+    "defaultMinFreeTier": 1000,
+    "bypassBroadcaster": true,
+    "bypassModerators": false,
+    "bypassVips": false,
+    "checkerActionName": "Soundboard Permission Check"
+  },
+  "rules": [
+    { "actionName": "Bonk", "minPointsTier": 0, "minFreeTier": 9999, "enabled": true },
+    { "actionName": "Badger", "minPointsTier": 1000, "minFreeTier": 2000, "enabled": true }
+  ]
+}</code></pre>
       </div>
 
       <h2 id="auto-shoutouts">Auto Shoutouts</h2>

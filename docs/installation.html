@@ -51,7 +51,8 @@
         <div class="nav-group">
           <div class="nav-group-title">Modules</div>
           <ul class="nav-list">
-            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">2</span></a></li>
+            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">3</span></a></li>
+            <li><a class="nav-link" href="modules.html#action-paywall">Action Paywall</a></li>
             <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
             <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
           </ul>
@@ -109,7 +110,7 @@
           </p>
           <ul>
             <li><code>StreamTools.dll</code> — The compiled StreamTool host and all built-in modules.</li>
-            <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window and records raids.</li>
+            <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids, and evaluates action paywalls.</li>
           </ul>
         </li>
 
@@ -215,6 +216,15 @@
           </thead>
           <tbody>
             <tr>
+              <td><strong>Action Paywall</strong></td>
+              <td><span class="pill yellow">Wire Sub-Action</span></td>
+              <td>
+                Add <strong>Core → C# → Execute C# Method</strong> (targeting <strong>Stream Tools → <code>CheckPaywall</code></strong>)
+                at the top of any action you want gated—or call it from a single shared check action (such as
+                <code>Soundboard Permission Check</code>) invoked by your actions.
+              </td>
+            </tr>
+            <tr>
               <td><strong>Auto Shoutouts</strong></td>
               <td><span class="pill red">Import .sb Action</span></td>
               <td>
@@ -247,6 +257,38 @@
         <li>Drag and drop the <code>.sb</code> file (or paste its import string) into the Import dialog.</li>
         <li>Review the actions and triggers listed, then click <strong>Import</strong>.</li>
       </ol>
+
+      <h3 id="wiring-action-paywall">Wiring Action Paywall</h3>
+      <p>
+        <code>CPHInline.cs</code> exposes a <code>CheckPaywall()</code> method that evaluates the active rules in
+        <code>Data\action_paywall.json</code> and returns <code>false</code> to halt execution when a viewer does not
+        meet the required subscriber tier or Channel Point requirement:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span>C# // CPHInline.cs Entry Method</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>public bool CheckPaywall()</code></pre>
+      </div>
+      <p>You can wire actions in either of two ways:</p>
+      <ul>
+        <li>
+          <strong>Direct sub-action:</strong> Add <strong>Core → C# → Execute C# Method</strong> (pointing to your
+          <strong>Stream Tools</strong> code sub-action's <code>CheckPaywall</code> method) as the first sub-action of
+          each gated action.
+        </li>
+        <li>
+          <strong>Shared helper action:</strong> Create one helper action (for example,
+          <code>Soundboard Permission Check</code>) containing the <code>CheckPaywall</code> method sub-action, and call
+          that helper action at the top of each gated action using <strong>Core → Actions → Run Action</strong> (with
+          <em>Run Immediately</em> enabled).
+        </li>
+      </ul>
+      <p>
+        For automatic Channel Point refunds to work, make sure your Twitch Channel Point rewards are owned by
+        Streamer.bot and have <strong>Skip Reward Request Queue</strong> turned <strong>OFF</strong>.
+      </p>
 
       <h3 id="wiring-raid-stats">Raid Stats Actions &amp; Manual Wiring</h3>
       <p>
@@ -283,6 +325,8 @@ public bool RecordOutgoingRaid() =&gt; RecordRaid("outgoing");</code></pre>
           <button class="copy-btn" type="button">Copy</button>
         </div>
         <pre><code>&lt;Streamer.bot Folder&gt;\Data\
+├── action_paywall.json
+├── action_paywall.json.bak
 ├── raid_history.json
 └── PeterTTX_Data\
     ├── auto_shoutout.json
