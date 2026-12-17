@@ -16,6 +16,14 @@ StreamTool opens a clean, tabbed interface directly from Streamer.bot and curren
 
 ---
 
+## Documentation
+
+For full documentation—including installation, module guides, project architecture, and developer instructions—visit:
+
+👉 **[StreamTool Documentation](https://hitmanptz.github.io/StreamerBot-StreamTools/installation.html)**
+
+---
+
 ## Support & Updates
 
 Follow project updates or support development on Ko-fi:
