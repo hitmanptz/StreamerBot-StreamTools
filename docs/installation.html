@@ -157,17 +157,29 @@
         <li class="step-item">
           <h3 class="step-title">Create the StreamTool Launcher Action</h3>
           <p>
-            You can add the main Stream Tools action using either of the two methods below:
+            You can add the Stream Tools action using one of the options below:
           </p>
 
-          <p><strong>Option A: Import <code>actions/stream-tools.sb</code> <span class="pill green">Recommended</span></strong></p>
+          <p><strong>Option A: Import <code>actions/raid-incoming_raid-ended.sb</code> <span class="pill green">Recommended</span></strong></p>
+          <p>
+            This bundle includes the <strong>Stream Tools</strong> launcher action along with the
+            <strong>Raid Incoming</strong> and <strong>Raid Ended</strong> actions required for the Raid Stats module.
+          </p>
           <ol>
-            <li>Download <code>actions/stream-tools.sb</code> from the repository.</li>
+            <li>Download <code>actions/raid-incoming_raid-ended.sb</code> from the repository.</li>
             <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
-            <li>Drag and drop <code>stream-tools.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
+            <li>Drag and drop <code>raid-incoming_raid-ended.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
           </ol>
 
-          <p><strong>Option B: Create Manually</strong></p>
+          <p><strong>Option B: Import <code>actions/stream-tools.sb</code> Only</strong></p>
+          <p>
+            If you do not want or need the Raid Stats module, you can import just <code>actions/stream-tools.sb</code>
+            for the launcher action alone. You can always import <code>actions/raid-incoming_raid-ended.sb</code>
+            at a later time if you decide to use Raid Stats—note that doing so will <strong>replace</strong> your
+            existing Stream Tools action.
+          </p>
+
+          <p><strong>Option C: Create Manually</strong></p>
           <ol>
             <li>In Streamer.bot's <strong>Actions</strong> tab, create a new action (for example, <code>Open StreamTool</code>).</li>
             <li>Add a sub-action: <strong>Core → C# → Execute C# Code</strong>.</li>
@@ -212,11 +224,11 @@
             </tr>
             <tr>
               <td><strong>Raid Stats</strong></td>
-              <td><span class="pill yellow">Wire Triggers</span></td>
+              <td><span class="pill red">Import .sb Action</span></td>
               <td>
-                Create or connect your Twitch <strong>Incoming Raid</strong> trigger to execute
-                <code>RecordIncomingRaid()</code> and your <strong>Raid Ended / Outgoing Raid</strong> trigger to execute
-                <code>RecordOutgoingRaid()</code> from <code>CPHInline.cs</code>.
+                Import <code>actions/raid-incoming_raid-ended.sb</code> (contains <strong>Raid Incoming</strong>,
+                <strong>Raid Ended</strong>, and the <strong>Stream Tools</strong> action). If you already have the
+                Stream Tools action imported, it will be replaced automatically.
               </td>
             </tr>
             <tr>
@@ -236,9 +248,14 @@
         <li>Review the actions and triggers listed, then click <strong>Import</strong>.</li>
       </ol>
 
-      <h3 id="wiring-raid-stats">Connecting Raid Stats Triggers</h3>
+      <h3 id="wiring-raid-stats">Raid Stats Actions &amp; Manual Wiring</h3>
       <p>
-        <code>CPHInline.cs</code> exposes two ready-to-use entry methods for raid tracking:
+        The easiest way to set up Raid Stats is to import <code>actions/raid-incoming_raid-ended.sb</code>, which
+        already includes the <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>, and <strong>Stream Tools</strong>
+        actions pre-configured. If a Stream Tools action already exists in your bot, importing this file will replace it.
+      </p>
+      <p>
+        If you prefer to wire triggers manually, <code>CPHInline.cs</code> exposes two entry methods for raid tracking:
       </p>
       <div class="code-block">
         <div class="code-header">

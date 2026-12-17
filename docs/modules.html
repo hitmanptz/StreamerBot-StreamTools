@@ -137,7 +137,7 @@
       <p>
         <span class="pill">v1.0</span>
         <span class="pill yellow">Author: HitmanptZ</span>
-        <span class="pill yellow">Requires Triggers: Incoming &amp; Outgoing Raid</span>
+        <span class="pill red">Requires Action: actions/raid-incoming_raid-ended.sb</span>
       </p>
       <p>
         Track your private lifetime raid history inside Streamer.bot. See who has raided you, who you have raided,
@@ -178,10 +178,23 @@
         </table>
       </div>
 
-      <h3 id="raid-stats-triggers">Required Streamer.bot Triggers</h3>
+      <h3 id="raid-stats-triggers">Required Streamer.bot Actions</h3>
       <p>
-        Raid Stats reads from <code>Data\raid_history.json</code>. To populate it automatically,
-        connect your Streamer.bot Twitch raid triggers to the methods in <code>CPHInline.cs</code>:
+        Raid Stats reads from <code>Data\raid_history.json</code> and requires the <strong>Raid Incoming</strong>
+        and <strong>Raid Ended</strong> actions in Streamer.bot. Import
+        <code>actions/raid-incoming_raid-ended.sb</code> to add both raid actions along with the
+        <strong>Stream Tools</strong> launcher action in one step.
+      </p>
+      <div class="callout warning">
+        <div class="callout-title">// Existing Stream Tools Action Notice</div>
+        <p>
+          <code>actions/raid-incoming_raid-ended.sb</code> also includes the <strong>Stream Tools</strong> action.
+          If you already imported <code>actions/stream-tools.sb</code> earlier, importing
+          <code>raid-incoming_raid-ended.sb</code> will <strong>replace</strong> your existing Stream Tools action.
+        </p>
+      </div>
+      <p>
+        Under the hood, these actions invoke the raid tracking methods in <code>CPHInline.cs</code>:
       </p>
       <ul>
         <li><strong>Incoming Raid trigger</strong> → calls <code>RecordIncomingRaid()</code></li>
