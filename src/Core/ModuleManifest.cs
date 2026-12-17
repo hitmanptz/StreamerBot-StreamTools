@@ -63,8 +63,10 @@ namespace StreamTools.Core
             if (!string.IsNullOrEmpty(moduleType.Namespace))
             {
                 var exact = moduleType.Namespace + ".manifest.json";
-                if (resourceNames.Contains(exact, StringComparer.OrdinalIgnoreCase))
-                    return exact;
+                var exactMatch = resourceNames.FirstOrDefault(r =>
+                    string.Equals(r, exact, StringComparison.OrdinalIgnoreCase));
+                if (exactMatch != null)
+                    return exactMatch;
             }
 
             var metadataEntries = asm.GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -78,10 +80,22 @@ namespace StreamTools.Core
 
             if (!string.IsNullOrWhiteSpace(moduleFolder))
             {
+                var normalizedFolder = moduleFolder.Trim('\\', '/');
                 var byExplicitFolder = metadataEntries.FirstOrDefault(e =>
-                    string.Equals(e.Folder, moduleFolder.Trim('\\', '/'), StringComparison.OrdinalIgnoreCase));
-                if (byExplicitFolder != null && resourceNames.Contains(byExplicitFolder.Resource))
-                    return byExplicitFolder.Resource;
+                    string.Equals(e.Folder, normalizedFolder, StringComparison.OrdinalIgnoreCase));
+                if (byExplicitFolder != null)
+                {
+                    var matched = resourceNames.FirstOrDefault(r =>
+                        string.Equals(r, byExplicitFolder.Resource, StringComparison.OrdinalIgnoreCase));
+                    if (matched != null)
+                        return matched;
+                }
+
+                var explicitSuffix = "." + normalizedFolder + ".manifest.json";
+                var byExplicitSuffix = resourceNames.FirstOrDefault(r =>
+                    r.Replace('\\', '.').Replace('/', '.').EndsWith(explicitSuffix, StringComparison.OrdinalIgnoreCase));
+                if (byExplicitSuffix != null)
+                    return byExplicitSuffix;
             }
 
             var candidates = GetCandidateNames(moduleType);
@@ -89,14 +103,17 @@ namespace StreamTools.Core
             {
                 var byMetadata = metadataEntries.FirstOrDefault(e =>
                     string.Equals(e.Folder, candidate, StringComparison.OrdinalIgnoreCase));
-                if (byMetadata != null && resourceNames.Contains(byMetadata.Resource))
-                    return byMetadata.Resource;
+                if (byMetadata != null)
+                {
+                    var matched = resourceNames.FirstOrDefault(r =>
+                        string.Equals(r, byMetadata.Resource, StringComparison.OrdinalIgnoreCase));
+                    if (matched != null)
+                        return matched;
+                }
 
                 var suffix = "." + candidate + ".manifest.json";
                 var bySuffix = resourceNames.FirstOrDefault(r =>
-                    r.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
-                    r.EndsWith("\\" + candidate + "\\manifest.json", StringComparison.OrdinalIgnoreCase) ||
-                    r.EndsWith("/" + candidate + "/manifest.json", StringComparison.OrdinalIgnoreCase));
+                    r.Replace('\\', '.').Replace('/', '.').EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
                 if (bySuffix != null)
                     return bySuffix;
             }

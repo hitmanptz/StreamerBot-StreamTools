@@ -125,6 +125,14 @@
             </div>
             <pre><code>&lt;Streamer.bot Folder&gt;\dlls\StreamTools.dll</code></pre>
           </div>
+          <div class="callout warning">
+            <div class="callout-title">// Folder Might Not Exist</div>
+            <p>
+              The <code>dlls</code> folder inside your Streamer.bot directory might not exist yet on a fresh
+              installation. If it does not exist, simply <strong>create the <code>dlls</code> folder</strong>
+              manually before copying <code>StreamTools.dll</code> into it.
+            </p>
+          </div>
           <div class="callout">
             <div class="callout-title">// Note on Dependencies</div>
             <p>
@@ -149,13 +157,22 @@
         <li class="step-item">
           <h3 class="step-title">Create the StreamTool Launcher Action</h3>
           <p>
-            In Streamer.bot's <strong>Actions</strong> tab:
+            You can add the main Stream Tools action using either of the two methods below:
           </p>
+
+          <p><strong>Option A: Import <code>actions/stream-tools.sb</code> <span class="pill green">Recommended</span></strong></p>
           <ol>
-            <li>Create a new action (for example, <code>Open StreamTool</code>).</li>
+            <li>Download <code>actions/stream-tools.sb</code> from the repository.</li>
+            <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
+            <li>Drag and drop <code>stream-tools.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
+          </ol>
+
+          <p><strong>Option B: Create Manually</strong></p>
+          <ol>
+            <li>In Streamer.bot's <strong>Actions</strong> tab, create a new action (for example, <code>Open StreamTool</code>).</li>
             <li>Add a sub-action: <strong>Core → C# → Execute C# Code</strong>.</li>
             <li>Paste the contents of <code>CPHInline.cs</code> into the code editor.</li>
-            <li>Click <strong>Compile</strong> to verify there are zero errors, then click <strong>Save &amp; Compile</strong>.</li>
+            <li>Click <strong>Find Refs</strong>, click <strong>Compile</strong> to verify there are zero errors, then click <strong>Save &amp; Compile</strong>.</li>
           </ol>
           <p>
             Whenever you test or trigger this action (from the Actions list, a Hotkey, a Stream Deck button,
@@ -240,21 +257,31 @@ public bool RecordOutgoingRaid() =&gt; RecordRaid("outgoing");</code></pre>
 
       <h2 id="data-location">Where Data Is Stored</h2>
       <p>
-        All StreamTool modules store their local JSON files in a dedicated folder inside your Streamer.bot installation:
+        By default, StreamTool modules store their local JSON files in Streamer.bot's <code>Data</code> folder
+        (Auto Shoutouts uses the <code>PeterTTX_Data</code> subfolder for compatibility with the PeterTTX action):
       </p>
       <div class="code-block">
         <div class="code-header">
           <span>Data Directory // Auto-Created</span>
           <button class="copy-btn" type="button">Copy</button>
         </div>
-        <pre><code>&lt;Streamer.bot Folder&gt;\Data\PeterTTX_Data\
-├── auto_shoutout.json
-├── auto_shoutout.json.bak
-└── raid_history.json</code></pre>
+        <pre><code>&lt;Streamer.bot Folder&gt;\Data\
+├── raid_history.json
+└── PeterTTX_Data\
+    ├── auto_shoutout.json
+    └── auto_shoutout.json.bak</code></pre>
       </div>
 
       <h2 id="troubleshooting">Troubleshooting</h2>
       <ul>
+        <li>
+          <strong>The Stream Tools action doesn't open the window</strong><br>
+          Make sure <strong>Step 3</strong> (registering <code>StreamTools.dll</code> under
+          <strong>Settings → C# Compile Settings → Common References</strong>) was performed. Then open the
+          <strong>Stream Tools</strong> action, edit the <strong>Execute Code</strong> sub-action, click
+          <strong>Find Refs</strong>, and then click <strong>Compile</strong> to make sure all references were found.
+          If compilation is successful, click <strong>Save &amp; Compile</strong>.
+        </li>
         <li>
           <strong>Compile error: <code>The type or namespace name 'StreamTools' could not be found</code></strong><br>
           Verify <code>StreamTools.dll</code> is inside <code>&lt;Streamer.bot&gt;\dlls\</code> and added under

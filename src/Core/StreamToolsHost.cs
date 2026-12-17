@@ -15,7 +15,7 @@ namespace StreamTools.Core
         private static bool opening;
 
         public static string DataFolder =>
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "PeterTTX_Data");
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
 
         public static void OpenWindow(
             Func<string, ToolUser> findByLogin,

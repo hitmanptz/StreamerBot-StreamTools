@@ -22,16 +22,17 @@
   <!-- Embed every module's manifest.json and register its folder -> resource mapping -->
   <ItemGroup>
     <EmbeddedResource Include="Modules\*\manifest.json">
-      <LogicalName>StreamTools.Manifests.%(RecursiveDir)manifest.json</LogicalName>
+      <ModuleFolder>$([System.String]::Copy('%(RecursiveDir)').Replace('\', '').Replace('/', ''))</ModuleFolder>
+      <LogicalName>StreamTools.Manifests.$([System.String]::Copy('%(RecursiveDir)').Replace('\', '').Replace('/', '')).manifest.json</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 
-  <Target Name="GenerateManifestMetadata" BeforeTargets="CoreCompile">
+  <Target Name="GenerateManifestMetadata" BeforeTargets="GetAssemblyAttributes">
     <ItemGroup>
-      <_ManifestResource Include="Modules\*\manifest.json" />
-      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-        <_Parameter1>ModuleManifest:%(_ManifestResource.RecursiveDir)</_Parameter1>
-        <_Parameter2>StreamTools.Manifests.%(_ManifestResource.RecursiveDir)manifest.json</_Parameter2>
+      <_ManifestResource Include="@(EmbeddedResource)" Condition="'%(EmbeddedResource.ModuleFolder)' != ''" />
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'@(_ManifestResource)' != ''">
+        <_Parameter1>ModuleManifest:%(_ManifestResource.ModuleFolder)</_Parameter1>
+        <_Parameter2>%(_ManifestResource.LogicalName)</_Parameter2>
       </AssemblyAttribute>
     </ItemGroup>
   </Target>
