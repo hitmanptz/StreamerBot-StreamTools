@@ -6,6 +6,8 @@ on:
     paths:
       - 'src/**'
       - 'scripts/**'
+      - 'actions/*.sb'
+      - 'actions/**/*.sb'
       - 'CPHInline.cs'
 
 permissions:
@@ -35,3 +37,4 @@ jobs:
           files: |
             dist/StreamTools.dll
             CPHInline.cs
+            actions/**/*.sb
