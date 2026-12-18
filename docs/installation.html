@@ -113,7 +113,7 @@
             <li><code>StreamTools.dll</code> — The compiled StreamTool host and all built-in modules.</li>
             <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids and earnings, and evaluates action paywalls.</li>
             <li><code>stream-tools-full.sb</code> <span class="pill green">Recommended</span> — All-in-one Streamer.bot action bundle that adds or updates every action supported by Stream Tools in a single import.</li>
-            <li>Granular <code>.sb</code> action files (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Optional individual imports if you only want specific actions.</li>
+            <li>Granular <code>.sb</code> action files (<code>record-earning.sb</code>, <code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Optional individual imports if you only want specific actions.</li>
           </ul>
         </li>
 
@@ -168,7 +168,8 @@
           <p>
             This is the <strong>fastest and simplest</strong> way to install or update Stream Tools. A single import
             adds or updates all supported Streamer.bot actions at once—including the <strong>Stream Tools</strong>
-            launcher, <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>, and <strong>Auto Shoutout</strong>.
+            launcher, <strong>Recording Earning</strong>, <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>,
+            and <strong>Auto Shoutout</strong>.
           </p>
           <ol>
             <li>Download <code>stream-tools-full.sb</code> from the latest GitHub Release (or the repository's <code>actions/</code> folder).</li>
@@ -182,8 +183,9 @@
             the individual <code>.sb</code> files separately:
           </p>
           <ul>
+            <li><code>actions/record-earning.sb</code> — Imports the <strong>Stream Tools</strong> launcher together with <strong>Recording Earning</strong> (all 23 monetization triggers pre-configured for Earnings Tracker). Importing this replaces any existing Stream Tools action.</li>
             <li><code>actions/raid-incoming_raid-ended.sb</code> — Imports the <strong>Stream Tools</strong> launcher together with <strong>Raid Incoming</strong> and <strong>Raid Ended</strong> (for Raid Stats). Importing this replaces any existing Stream Tools action.</li>
-            <li><code>actions/stream-tools.sb</code> — Imports the standalone <strong>Stream Tools</strong> launcher action only (without Raid Stats or Auto Shoutouts).</li>
+            <li><code>actions/stream-tools.sb</code> — Imports the standalone <strong>Stream Tools</strong> launcher action only (without Earnings Tracker, Raid Stats, or Auto Shoutouts).</li>
             <li><code>actions/auto-shoutout.sb</code> — Imports the <strong>Auto Shoutout</strong> action only (for the Auto Shoutouts module).</li>
           </ul>
 
@@ -242,11 +244,11 @@
             </tr>
             <tr>
               <td><strong>Earnings Tracker</strong></td>
-              <td><span class="pill yellow">Wire Sub-Action</span></td>
+              <td><span class="pill red">Import .sb Action</span></td>
               <td>
-                Create an action with <strong>Core → C# → Execute C# Method</strong> (targeting
-                <strong>Stream Tools → <code>RecordEarning</code></strong>) and attach your Twitch, Kick, YouTube,
-                Streamlabs, StreamElements, Ko-fi, or Patreon monetization triggers.
+                Included in <code>actions/stream-tools-full.sb</code>, or import <code>actions/record-earning.sb</code>
+                individually (contains <strong>Recording Earning</strong> with all 23 triggers pre-configured plus the
+                <strong>Stream Tools</strong> action; replaces an existing Stream Tools action).
               </td>
             </tr>
             <tr>
@@ -269,7 +271,7 @@
 
       <h3 id="how-to-import-sb">How to Import a <code>.sb</code> Action File</h3>
       <ol>
-        <li>Download <code>stream-tools-full.sb</code> (recommended for all actions in one import) or an individual granular <code>.sb</code> file (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, or <code>auto-shoutout.sb</code>) from the latest GitHub Release or the repository's <code>actions/</code> folder.</li>
+        <li>Download <code>stream-tools-full.sb</code> (recommended for all actions in one import) or an individual granular <code>.sb</code> file (<code>record-earning.sb</code>, <code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, or <code>auto-shoutout.sb</code>) from the latest GitHub Release or the repository's <code>actions/</code> folder.</li>
         <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
         <li>Drag and drop the <code>.sb</code> file (or paste its import string) into the Import dialog.</li>
         <li>Review the actions and triggers listed, then click <strong>Import</strong>.</li>
@@ -302,10 +304,18 @@
         Streamer.bot and have <strong>Skip Reward Request Queue</strong> turned <strong>OFF</strong>.
       </p>
 
-      <h3 id="wiring-earnings-tracker">Wiring Earnings Tracker</h3>
+      <h3 id="wiring-earnings-tracker">Earnings Tracker Action &amp; Manual Wiring</h3>
       <p>
-        <code>CPHInline.cs</code> exposes a single universal entry method that automatically identifies the platform
-        and event type from Streamer.bot's active trigger context and saves it into <code>Data\earnings_tracker.json</code>:
+        The fastest way to set up Earnings Tracker (along with all other supported Stream Tools actions) is to import
+        <code>actions/stream-tools-full.sb</code>. For a granular import focused on Earnings Tracker, import
+        <code>actions/record-earning.sb</code>, which automatically adds the <strong>Recording Earning</strong> action
+        with all <strong>23 triggers</strong> pre-configured alongside the <strong>Stream Tools</strong> launcher
+        (updating/replacing any existing Stream Tools action).
+      </p>
+      <p>
+        If you prefer to wire triggers manually, <code>CPHInline.cs</code> exposes a single universal entry method that
+        automatically identifies the platform and event type from Streamer.bot's active trigger context and saves it
+        into <code>Data\earnings_tracker.json</code>:
       </p>
       <div class="code-block">
         <div class="code-header">
@@ -315,12 +325,11 @@
         <pre><code>public bool RecordEarning()</code></pre>
       </div>
       <p>
-        Create one action (e.g., <strong>Record Earning</strong>), add
-        <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong> (targeting your
-        <strong>Stream Tools</strong> action), and attach the monetization triggers you want tracked across
-        Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, and Patreon. See the
-        <a href="modules.html#earnings-tracker-triggers">Supported Streamer.bot Triggers</a> table for the exact
-        list of triggers to enable and skip.
+        Attach <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong> (targeting your
+        <strong>Stream Tools</strong> action) to any triggers you want tracked across Twitch, Kick, YouTube,
+        Streamlabs, StreamElements, Ko-fi, and Patreon. See the
+        <a href="modules.html#earnings-tracker-triggers">Required Streamer.bot Action &amp; Triggers</a> table for the
+        complete trigger reference.
       </p>
 
       <h3 id="wiring-raid-stats">Raid Stats Actions &amp; Manual Wiring</h3>

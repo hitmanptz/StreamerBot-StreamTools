@@ -124,7 +124,7 @@
       title: "Importing Module Actions (.sb)",
       page: "installation.html#import-actions",
       section: "Installation",
-      keywords: "import stream-tools-full.sb stream-tools.sb raid-incoming_raid-ended.sb auto-shoutout.sb granular streamer.bot actions raid triggers recordincomingraid recordoutgoingraid"
+      keywords: "import stream-tools-full.sb stream-tools.sb record-earning.sb raid-incoming_raid-ended.sb auto-shoutout.sb granular streamer.bot actions raid earnings triggers recordincomingraid recordoutgoingraid recordearning"
     },
     {
       title: "Included Modules Overview",
@@ -148,13 +148,13 @@
       title: "Earnings Tracker Module",
       page: "modules.html#earnings-tracker",
       section: "Modules",
-      keywords: "earnings_tracker.json recordearning monthly subs resubs gifted bits kicks donations super chat sticker streamlabs streamelements ko-fi kofi patreon twitch kick youtube merge alias csv"
+      keywords: "earnings_tracker.json record-earning.sb recordearning monthly subs resubs gifted bits kicks donations super chat sticker streamlabs streamelements ko-fi kofi patreon twitch kick youtube merge alias csv"
     },
     {
-      title: "Wiring Earnings Tracker",
+      title: "Earnings Tracker Action & Wiring",
       page: "installation.html#wiring-earnings-tracker",
       section: "Installation",
-      keywords: "recordearning triggers twitch kick youtube streamlabs streamelements ko-fi patreon earnings_tracker.json"
+      keywords: "record-earning.sb stream-tools-full.sb recordearning triggers twitch kick youtube streamlabs streamelements ko-fi patreon earnings_tracker.json"
     },
     {
       title: "Raid Stats Module",

@@ -193,7 +193,7 @@
       <p>
         <span class="pill">v1.0</span>
         <span class="pill yellow">Author: HitmanptZ</span>
-        <span class="pill yellow">Requires Sub-Action: RecordEarning</span>
+        <span class="pill red">Requires Action: stream-tools-full.sb / record-earning.sb</span>
       </p>
       <p>
         Keep a private monthly ledger of viewer support across <strong>Twitch</strong>, <strong>Kick</strong>,
@@ -262,13 +262,27 @@
         </table>
       </div>
 
-      <h3 id="earnings-tracker-triggers">Supported Streamer.bot Triggers</h3>
+      <h3 id="earnings-tracker-triggers">Required Streamer.bot Action &amp; Triggers</h3>
       <p>
-        Create one Streamer.bot action (for example, <strong>Record Earning</strong>) containing
-        <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong> (targeting your
-        <strong>Stream Tools</strong> action) and attach any of the triggers below. <code>RecordEarning()</code>
-        automatically detects the platform and event type using <code>CPH.GetEventType()</code> and
-        <code>CPH.GetSource()</code>.
+        The fastest and simplest way to set up Earnings Tracker is to import <code>actions/stream-tools-full.sb</code>
+        (adds or updates all supported Stream Tools actions at once), or perform a granular import with
+        <code>actions/record-earning.sb</code>. Importing <code>record-earning.sb</code> automatically creates the
+        <strong>Recording Earning</strong> action with all <strong>23 triggers</strong> pre-configured along with the
+        <strong>Stream Tools</strong> launcher action.
+      </p>
+      <div class="callout warning">
+        <div class="callout-title">// Existing Stream Tools Action Notice</div>
+        <p>
+          Both <code>actions/stream-tools-full.sb</code> and <code>actions/record-earning.sb</code> include
+          the <strong>Stream Tools</strong> action. If you already imported <code>actions/stream-tools.sb</code>
+          earlier, importing either bundle will <strong>update/replace</strong> your existing Stream Tools action.
+        </p>
+      </div>
+      <p>
+        Under the hood, the <strong>Recording Earning</strong> action calls
+        <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong>, which automatically detects the
+        platform and event type using <code>CPH.GetEventType()</code> and <code>CPH.GetSource()</code>.
+        If you customize or wire triggers manually, here is the full trigger reference:
       </p>
       <div class="table-wrap">
         <table>
