@@ -1,0 +1,970 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Newtonsoft.Json;
+
+namespace StreamTools.Modules.EarningsTracker
+{
+    public static class EarningsPlatform
+    {
+        public const string Twitch = "Twitch";
+        public const string Kick = "Kick";
+        public const string YouTube = "YouTube";
+        public const string Streamlabs = "Streamlabs";
+        public const string StreamElements = "StreamElements";
+        public const string Manual = "Manual";
+
+        public static bool IsDonationPlatform(string platform)
+        {
+            return string.Equals(platform, Streamlabs, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, StreamElements, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsStreamingPlatform(string platform)
+        {
+            return string.Equals(platform, Twitch, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, Kick, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, YouTube, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string Normalize(string platform)
+        {
+            if (string.IsNullOrWhiteSpace(platform))
+                return Manual;
+
+            string trimmed = platform.Trim();
+            if (string.Equals(trimmed, Twitch, StringComparison.OrdinalIgnoreCase)) return Twitch;
+            if (string.Equals(trimmed, Kick, StringComparison.OrdinalIgnoreCase)) return Kick;
+            if (string.Equals(trimmed, YouTube, StringComparison.OrdinalIgnoreCase)) return YouTube;
+            if (string.Equals(trimmed, Streamlabs, StringComparison.OrdinalIgnoreCase)) return Streamlabs;
+            if (string.Equals(trimmed, StreamElements, StringComparison.OrdinalIgnoreCase)) return StreamElements;
+            if (string.Equals(trimmed, Manual, StringComparison.OrdinalIgnoreCase)) return Manual;
+            return trimmed;
+        }
+    }
+
+    public static class EarningsEventKind
+    {
+        public const string Sub = "Sub";
+        public const string Resub = "Resub";
+        public const string GiftedSub = "GiftedSub";
+        public const string Bits = "Bits";
+        public const string Kicks = "Kicks";
+        public const string Donation = "Donation";
+        public const string SuperChat = "SuperChat";
+        public const string SuperSticker = "SuperSticker";
+    }
+
+    public static class EarningsTier
+    {
+        public const string Prime = "Prime";
+        public const string Tier1 = "Tier 1";
+        public const string Tier2 = "Tier 2";
+        public const string Tier3 = "Tier 3";
+        public const string KickSub = "Kick Sub";
+        public const string YouTubeMember = "YT Member";
+
+        public static string Normalize(string platform, string rawTier)
+        {
+            string normalizedPlatform = EarningsPlatform.Normalize(platform);
+            string raw = (rawTier ?? "").Trim();
+
+            if (string.Equals(normalizedPlatform, EarningsPlatform.Twitch, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    return Tier1;
+
+                string lower = raw.ToLowerInvariant().Replace("_", " ").Replace("-", " ").Trim();
+                if (lower.IndexOf("prime", StringComparison.Ordinal) >= 0)
+                    return Prime;
+                if (lower == "3" || lower == "3000" || lower.IndexOf("tier 3", StringComparison.Ordinal) >= 0 || lower == "tier3" || lower == "t3")
+                    return Tier3;
+                if (lower == "2" || lower == "2000" || lower.IndexOf("tier 2", StringComparison.Ordinal) >= 0 || lower == "tier2" || lower == "t2")
+                    return Tier2;
+                if (lower == "1" || lower == "1000" || lower.IndexOf("tier 1", StringComparison.Ordinal) >= 0 || lower == "tier1" || lower == "t1")
+                    return Tier1;
+                return raw;
+            }
+
+            if (string.Equals(normalizedPlatform, EarningsPlatform.Kick, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(raw) || string.Equals(raw, "tier 1", StringComparison.OrdinalIgnoreCase) || raw == "1")
+                    return KickSub;
+                if (raw.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
+                    return raw;
+                return "Kick " + raw;
+            }
+
+            if (string.Equals(normalizedPlatform, EarningsPlatform.YouTube, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    return YouTubeMember;
+                if (raw.StartsWith("YT:", StringComparison.OrdinalIgnoreCase) ||
+                    raw.StartsWith("YT ", StringComparison.OrdinalIgnoreCase) ||
+                    raw.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
+                    return raw;
+                return "YT: " + raw;
+            }
+
+            return string.IsNullOrWhiteSpace(raw) ? Tier1 : raw;
+        }
+    }
+
+    public static class EarningsMonth
+    {
+        public static string FromTimestamp(DateTimeOffset at)
+        {
+            return at.ToLocalTime().ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        }
+
+        public static string CurrentMonthKey(DateTimeOffset? now = null)
+        {
+            return FromTimestamp(now ?? DateTimeOffset.UtcNow);
+        }
+
+        public static string FormatMonthLabel(string monthKey)
+        {
+            DateTime parsed;
+            if (!TryParseMonthKey(monthKey, out parsed))
+                return monthKey ?? "";
+
+            return parsed.ToString("MMMM 'of' yyyy", CultureInfo.InvariantCulture);
+        }
+
+        public static bool TryParseMonthKey(string monthKey, out DateTime parsed)
+        {
+            return DateTime.TryParseExact(
+                (monthKey ?? "").Trim(),
+                "yyyy-MM",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out parsed);
+        }
+
+        public static string NormalizeName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return "";
+
+            string trimmed = name.Trim();
+            while (trimmed.StartsWith("@", StringComparison.Ordinal))
+                trimmed = trimmed.Substring(1).Trim();
+
+            return trimmed.ToLowerInvariant();
+        }
+    }
+
+    public sealed class EarningEventRecord
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; }
+
+        [JsonProperty("at")]
+        public DateTimeOffset At { get; set; }
+
+        [JsonProperty("platform")]
+        public string Platform { get; set; }
+
+        [JsonProperty("kind")]
+        public string Kind { get; set; }
+
+        [JsonProperty("tier")]
+        public string Tier { get; set; }
+
+        [JsonProperty("quantity")]
+        public int Quantity { get; set; }
+
+        [JsonProperty("bits")]
+        public long Bits { get; set; }
+
+        [JsonProperty("kicks")]
+        public long Kicks { get; set; }
+
+        [JsonProperty("amount")]
+        public decimal Amount { get; set; }
+
+        [JsonProperty("currency")]
+        public string Currency { get; set; }
+
+        [JsonProperty("note")]
+        public string Note { get; set; }
+
+        [JsonProperty("sourceUserName")]
+        public string SourceUserName { get; set; }
+
+        [JsonProperty("sourceUserId")]
+        public string SourceUserId { get; set; }
+
+        [JsonProperty("dedupKey")]
+        public string DedupKey { get; set; }
+
+        public EarningEventRecord()
+        {
+            Id = Guid.NewGuid().ToString("N");
+            Platform = EarningsPlatform.Manual;
+            Kind = EarningsEventKind.Sub;
+            Tier = "";
+            Currency = "";
+            Note = "";
+            SourceUserName = "";
+            SourceUserId = "";
+            DedupKey = "";
+        }
+
+        public void Normalize()
+        {
+            if (string.IsNullOrWhiteSpace(Id))
+                Id = Guid.NewGuid().ToString("N");
+            Platform = EarningsPlatform.Normalize(Platform);
+            Kind = string.IsNullOrWhiteSpace(Kind) ? EarningsEventKind.Sub : Kind.Trim();
+            Tier = (Tier ?? "").Trim();
+            if (Quantity < 0) Quantity = 0;
+            if (Bits < 0) Bits = 0;
+            if (Kicks < 0) Kicks = 0;
+            if (Amount < 0m) Amount = 0m;
+            Currency = string.IsNullOrWhiteSpace(Currency) ? "" : Currency.Trim().ToUpperInvariant();
+            Note = (Note ?? "").Trim();
+            SourceUserName = (SourceUserName ?? "").Trim();
+            SourceUserId = (SourceUserId ?? "").Trim();
+            DedupKey = (DedupKey ?? "").Trim();
+        }
+
+        public EarningEventRecord Clone()
+        {
+            return new EarningEventRecord
+            {
+                Id = Id ?? "",
+                At = At,
+                Platform = Platform ?? "",
+                Kind = Kind ?? "",
+                Tier = Tier ?? "",
+                Quantity = Quantity,
+                Bits = Bits,
+                Kicks = Kicks,
+                Amount = Amount,
+                Currency = Currency ?? "",
+                Note = Note ?? "",
+                SourceUserName = SourceUserName ?? "",
+                SourceUserId = SourceUserId ?? "",
+                DedupKey = DedupKey ?? ""
+            };
+        }
+    }
+
+    public sealed class ViewerEarningEntry
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; }
+
+        [JsonProperty("monthKey")]
+        public string MonthKey { get; set; }
+
+        [JsonProperty("displayName")]
+        public string DisplayName { get; set; }
+
+        [JsonProperty("normalizedNames")]
+        public List<string> NormalizedNames { get; set; }
+
+        [JsonProperty("platformUserIds")]
+        public Dictionary<string, string> PlatformUserIds { get; set; }
+
+        [JsonProperty("createdPlatform")]
+        public string CreatedPlatform { get; set; }
+
+        [JsonProperty("platforms")]
+        public List<string> Platforms { get; set; }
+
+        [JsonProperty("subsByTier")]
+        public Dictionary<string, int> SubsByTier { get; set; }
+
+        [JsonProperty("resubsByTier")]
+        public Dictionary<string, int> ResubsByTier { get; set; }
+
+        [JsonProperty("giftedSubsByTier")]
+        public Dictionary<string, int> GiftedSubsByTier { get; set; }
+
+        [JsonProperty("bits")]
+        public long Bits { get; set; }
+
+        [JsonProperty("kicks")]
+        public long Kicks { get; set; }
+
+        [JsonProperty("donationsByCurrency")]
+        public Dictionary<string, decimal> DonationsByCurrency { get; set; }
+
+        [JsonProperty("superChatsByCurrency")]
+        public Dictionary<string, decimal> SuperChatsByCurrency { get; set; }
+
+        [JsonProperty("donationCount")]
+        public int DonationCount { get; set; }
+
+        [JsonProperty("superChatCount")]
+        public int SuperChatCount { get; set; }
+
+        [JsonProperty("firstAt")]
+        public DateTimeOffset FirstAt { get; set; }
+
+        [JsonProperty("lastAt")]
+        public DateTimeOffset LastAt { get; set; }
+
+        [JsonProperty("events")]
+        public List<EarningEventRecord> Events { get; set; }
+
+        public ViewerEarningEntry()
+        {
+            Id = Guid.NewGuid().ToString("N");
+            MonthKey = "";
+            DisplayName = "";
+            NormalizedNames = new List<string>();
+            PlatformUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            CreatedPlatform = EarningsPlatform.Manual;
+            Platforms = new List<string>();
+            SubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            ResubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            GiftedSubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DonationsByCurrency = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            SuperChatsByCurrency = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            Events = new List<EarningEventRecord>();
+        }
+
+        [JsonIgnore]
+        public int TotalSelfSubs
+        {
+            get
+            {
+                return (SubsByTier == null ? 0 : SubsByTier.Values.Sum()) +
+                    (ResubsByTier == null ? 0 : ResubsByTier.Values.Sum());
+            }
+        }
+
+        [JsonIgnore]
+        public int TotalGiftedSubs
+        {
+            get { return GiftedSubsByTier == null ? 0 : GiftedSubsByTier.Values.Sum(); }
+        }
+
+        [JsonIgnore]
+        public bool IsUnmatchedDonation
+        {
+            get
+            {
+                if (Platforms == null || Platforms.Count == 0)
+                    return EarningsPlatform.IsDonationPlatform(CreatedPlatform);
+
+                bool hasDonation = Platforms.Any(EarningsPlatform.IsDonationPlatform);
+                bool hasStreaming = Platforms.Any(EarningsPlatform.IsStreamingPlatform);
+                return hasDonation && !hasStreaming;
+            }
+        }
+
+        [JsonIgnore]
+        public string PlatformsDisplay
+        {
+            get
+            {
+                if (Platforms == null || Platforms.Count == 0)
+                    return CreatedPlatform ?? "";
+                return string.Join(" + ", Platforms);
+            }
+        }
+
+        public void AddNormalizedName(string rawName)
+        {
+            string normalized = EarningsMonth.NormalizeName(rawName);
+            if (string.IsNullOrEmpty(normalized))
+                return;
+
+            if (NormalizedNames == null)
+                NormalizedNames = new List<string>();
+
+            if (!NormalizedNames.Any(n => string.Equals(n, normalized, StringComparison.OrdinalIgnoreCase)))
+                NormalizedNames.Add(normalized);
+        }
+
+        public void AddPlatform(string platform)
+        {
+            string normalized = EarningsPlatform.Normalize(platform);
+            if (string.IsNullOrWhiteSpace(CreatedPlatform))
+                CreatedPlatform = normalized;
+
+            if (Platforms == null)
+                Platforms = new List<string>();
+
+            if (!Platforms.Any(p => string.Equals(p, normalized, StringComparison.OrdinalIgnoreCase)))
+                Platforms.Add(normalized);
+        }
+
+        public void SetPlatformUserId(string platform, string userId)
+        {
+            if (string.IsNullOrWhiteSpace(platform) || string.IsNullOrWhiteSpace(userId))
+                return;
+
+            string normalizedPlatform = EarningsPlatform.Normalize(platform);
+            if (PlatformUserIds == null)
+                PlatformUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            PlatformUserIds[normalizedPlatform] = userId.Trim();
+        }
+
+        public void RecalculateFromEvents()
+        {
+            SubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            ResubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            GiftedSubsByTier = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            DonationsByCurrency = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            SuperChatsByCurrency = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            Bits = 0;
+            Kicks = 0;
+            DonationCount = 0;
+            SuperChatCount = 0;
+
+            if (Events == null)
+                Events = new List<EarningEventRecord>();
+
+            if (Events.Count > 0)
+            {
+                Events = Events.OrderBy(e => e.At).ToList();
+                FirstAt = Events[0].At;
+                LastAt = Events[Events.Count - 1].At;
+
+                if (string.IsNullOrWhiteSpace(CreatedPlatform))
+                    CreatedPlatform = EarningsPlatform.Normalize(Events[0].Platform);
+
+                var rebuiltPlatforms = new List<string>();
+                if (!string.IsNullOrWhiteSpace(CreatedPlatform))
+                    rebuiltPlatforms.Add(EarningsPlatform.Normalize(CreatedPlatform));
+
+                foreach (var ev in Events)
+                {
+                    if (ev == null) continue;
+                    ev.Normalize();
+
+                    if (!rebuiltPlatforms.Any(p => string.Equals(p, ev.Platform, StringComparison.OrdinalIgnoreCase)))
+                        rebuiltPlatforms.Add(ev.Platform);
+
+                    if (!string.IsNullOrWhiteSpace(ev.SourceUserName))
+                        AddNormalizedName(ev.SourceUserName);
+
+                    if (!string.IsNullOrWhiteSpace(ev.SourceUserId) && EarningsPlatform.IsStreamingPlatform(ev.Platform))
+                        SetPlatformUserId(ev.Platform, ev.SourceUserId);
+
+                    if (string.Equals(ev.Kind, EarningsEventKind.Sub, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string tier = EarningsTier.Normalize(ev.Platform, ev.Tier);
+                        AddInt(SubsByTier, tier, Math.Max(1, ev.Quantity));
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.Resub, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string tier = EarningsTier.Normalize(ev.Platform, ev.Tier);
+                        AddInt(ResubsByTier, tier, Math.Max(1, ev.Quantity));
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.GiftedSub, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string tier = EarningsTier.Normalize(ev.Platform, ev.Tier);
+                        AddInt(GiftedSubsByTier, tier, Math.Max(1, ev.Quantity));
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.Bits, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Bits += ev.Bits;
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.Kicks, StringComparison.OrdinalIgnoreCase))
+                    {
+                        Kicks += ev.Kicks;
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.Donation, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string currency = string.IsNullOrWhiteSpace(ev.Currency) ? "USD" : ev.Currency.Trim().ToUpperInvariant();
+                        AddDecimal(DonationsByCurrency, currency, ev.Amount);
+                        DonationCount++;
+                    }
+                    else if (string.Equals(ev.Kind, EarningsEventKind.SuperChat, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(ev.Kind, EarningsEventKind.SuperSticker, StringComparison.OrdinalIgnoreCase))
+                    {
+                        string currency = string.IsNullOrWhiteSpace(ev.Currency) ? "USD" : ev.Currency.Trim().ToUpperInvariant();
+                        AddDecimal(SuperChatsByCurrency, currency, ev.Amount);
+                        SuperChatCount++;
+                    }
+                }
+
+                Platforms = rebuiltPlatforms;
+            }
+        }
+
+        public void Normalize()
+        {
+            if (string.IsNullOrWhiteSpace(Id))
+                Id = Guid.NewGuid().ToString("N");
+            MonthKey = (MonthKey ?? "").Trim();
+            DisplayName = (DisplayName ?? "").Trim();
+            if (NormalizedNames == null)
+                NormalizedNames = new List<string>();
+            if (PlatformUserIds == null)
+                PlatformUserIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            else
+                PlatformUserIds = new Dictionary<string, string>(PlatformUserIds, StringComparer.OrdinalIgnoreCase);
+
+            CreatedPlatform = EarningsPlatform.Normalize(CreatedPlatform);
+
+            if (Platforms == null)
+                Platforms = new List<string>();
+            if (Platforms.Count == 0 && !string.IsNullOrWhiteSpace(CreatedPlatform))
+                Platforms.Add(CreatedPlatform);
+
+            if (Events == null)
+                Events = new List<EarningEventRecord>();
+
+            if (!string.IsNullOrWhiteSpace(DisplayName))
+                AddNormalizedName(DisplayName);
+
+            if (Events.Count > 0)
+            {
+                RecalculateFromEvents();
+            }
+            else
+            {
+                SubsByTier = new Dictionary<string, int>(SubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase);
+                ResubsByTier = new Dictionary<string, int>(ResubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase);
+                GiftedSubsByTier = new Dictionary<string, int>(GiftedSubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase);
+                DonationsByCurrency = new Dictionary<string, decimal>(DonationsByCurrency ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase);
+                SuperChatsByCurrency = new Dictionary<string, decimal>(SuperChatsByCurrency ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        public ViewerEarningEntry Clone()
+        {
+            return new ViewerEarningEntry
+            {
+                Id = Id ?? "",
+                MonthKey = MonthKey ?? "",
+                DisplayName = DisplayName ?? "",
+                NormalizedNames = new List<string>(NormalizedNames ?? new List<string>()),
+                PlatformUserIds = new Dictionary<string, string>(PlatformUserIds ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase),
+                CreatedPlatform = CreatedPlatform ?? "",
+                Platforms = new List<string>(Platforms ?? new List<string>()),
+                SubsByTier = new Dictionary<string, int>(SubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase),
+                ResubsByTier = new Dictionary<string, int>(ResubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase),
+                GiftedSubsByTier = new Dictionary<string, int>(GiftedSubsByTier ?? new Dictionary<string, int>(), StringComparer.OrdinalIgnoreCase),
+                Bits = Bits,
+                Kicks = Kicks,
+                DonationsByCurrency = new Dictionary<string, decimal>(DonationsByCurrency ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase),
+                SuperChatsByCurrency = new Dictionary<string, decimal>(SuperChatsByCurrency ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase),
+                DonationCount = DonationCount,
+                SuperChatCount = SuperChatCount,
+                FirstAt = FirstAt,
+                LastAt = LastAt,
+                Events = (Events ?? new List<EarningEventRecord>()).Select(e => e.Clone()).ToList()
+            };
+        }
+
+        public Dictionary<string, int> GetCombinedSelfSubsByTier()
+        {
+            var combined = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (SubsByTier != null)
+            {
+                foreach (var kv in SubsByTier)
+                    AddInt(combined, kv.Key, kv.Value);
+            }
+            if (ResubsByTier != null)
+            {
+                foreach (var kv in ResubsByTier)
+                    AddInt(combined, kv.Key, kv.Value);
+            }
+            return combined;
+        }
+
+        public string FormatSelfSubsSummary()
+        {
+            return FormatTierBreakdown(GetCombinedSelfSubsByTier());
+        }
+
+        public string FormatGiftedSubsSummary()
+        {
+            return FormatTierBreakdown(GiftedSubsByTier);
+        }
+
+        public static string FormatTierBreakdown(IDictionary<string, int> byTier)
+        {
+            if (byTier == null || byTier.Count == 0)
+                return "";
+
+            int total = byTier.Values.Sum();
+            if (total <= 0)
+                return "";
+
+            var parts = byTier
+                .Where(kv => kv.Value > 0)
+                .OrderBy(kv => TierSortOrder(kv.Key))
+                .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => kv.Value == 1 ? kv.Key : kv.Key + " x" + kv.Value)
+                .ToList();
+
+            if (parts.Count == 0)
+                return "";
+
+            return total.ToString("N0", CultureInfo.CurrentCulture) + " (" + string.Join(", ", parts) + ")";
+        }
+
+        public static string FormatCurrencyMap(IDictionary<string, decimal> byCurrency)
+        {
+            if (byCurrency == null || byCurrency.Count == 0)
+                return "";
+
+            var parts = byCurrency
+                .Where(kv => kv.Value > 0m)
+                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => FormatCurrencyAmount(kv.Value, kv.Key))
+                .ToList();
+
+            return string.Join(", ", parts);
+        }
+
+        public static string FormatCurrencyAmount(decimal amount, string currencyCode)
+        {
+            string code = string.IsNullOrWhiteSpace(currencyCode) ? "USD" : currencyCode.Trim().ToUpperInvariant();
+            string symbol = GetCurrencySymbol(code);
+            if (!string.IsNullOrEmpty(symbol))
+                return symbol + amount.ToString("N2", CultureInfo.CurrentCulture) + " " + code;
+            return amount.ToString("N2", CultureInfo.CurrentCulture) + " " + code;
+        }
+
+        public static string GetCurrencySymbol(string currencyCode)
+        {
+            string code = (currencyCode ?? "").Trim().ToUpperInvariant();
+            if (code == "USD") return "$";
+            if (code == "EUR") return "€";
+            if (code == "GBP") return "£";
+            if (code == "CAD") return "CA$";
+            if (code == "AUD") return "A$";
+            if (code == "BRL") return "R$";
+            if (code == "JPY") return "¥";
+            return "";
+        }
+
+        private static int TierSortOrder(string tier)
+        {
+            if (string.Equals(tier, EarningsTier.Prime, StringComparison.OrdinalIgnoreCase)) return 0;
+            if (string.Equals(tier, EarningsTier.Tier1, StringComparison.OrdinalIgnoreCase)) return 1;
+            if (string.Equals(tier, EarningsTier.Tier2, StringComparison.OrdinalIgnoreCase)) return 2;
+            if (string.Equals(tier, EarningsTier.Tier3, StringComparison.OrdinalIgnoreCase)) return 3;
+            if (string.Equals(tier, EarningsTier.KickSub, StringComparison.OrdinalIgnoreCase)) return 4;
+            return 5;
+        }
+
+        private static void AddInt(IDictionary<string, int> map, string key, int delta)
+        {
+            if (delta <= 0) return;
+            int current;
+            map[key] = map.TryGetValue(key, out current) ? current + delta : delta;
+        }
+
+        private static void AddDecimal(IDictionary<string, decimal> map, string key, decimal delta)
+        {
+            if (delta <= 0m) return;
+            decimal current;
+            map[key] = map.TryGetValue(key, out current) ? current + delta : delta;
+        }
+    }
+
+    public sealed class EarningsSettings
+    {
+        [JsonProperty("showEstimatedEarnings")]
+        public bool ShowEstimatedEarnings { get; set; }
+
+        [JsonProperty("displayCurrency")]
+        public string DisplayCurrency { get; set; }
+
+        [JsonProperty("twitchPrimeRate")]
+        public decimal TwitchPrimeRate { get; set; }
+
+        [JsonProperty("twitchTier1Rate")]
+        public decimal TwitchTier1Rate { get; set; }
+
+        [JsonProperty("twitchTier2Rate")]
+        public decimal TwitchTier2Rate { get; set; }
+
+        [JsonProperty("twitchTier3Rate")]
+        public decimal TwitchTier3Rate { get; set; }
+
+        [JsonProperty("kickSubRate")]
+        public decimal KickSubRate { get; set; }
+
+        [JsonProperty("youtubeMemberRate")]
+        public decimal YouTubeMemberRate { get; set; }
+
+        [JsonProperty("twitchBitRate")]
+        public decimal TwitchBitRate { get; set; }
+
+        [JsonProperty("kickKickRate")]
+        public decimal KickKickRate { get; set; }
+
+        [JsonProperty("youtubeSuperChatShare")]
+        public decimal YouTubeSuperChatShare { get; set; }
+
+        [JsonProperty("donationShare")]
+        public decimal DonationShare { get; set; }
+
+        [JsonProperty("currencyRates")]
+        public Dictionary<string, decimal> CurrencyRates { get; set; }
+
+        [JsonProperty("ignoreTestEvents")]
+        public bool IgnoreTestEvents { get; set; }
+
+        [JsonProperty("ignoreTwitchGiftSubFromGiftBomb")]
+        public bool IgnoreTwitchGiftSubFromGiftBomb { get; set; }
+
+        [JsonProperty("viewerAliases")]
+        public Dictionary<string, string> ViewerAliases { get; set; }
+
+        public EarningsSettings()
+        {
+            ShowEstimatedEarnings = true;
+            DisplayCurrency = "USD";
+            TwitchPrimeRate = 2.50m;
+            TwitchTier1Rate = 2.50m;
+            TwitchTier2Rate = 5.00m;
+            TwitchTier3Rate = 12.50m;
+            KickSubRate = 4.75m;
+            YouTubeMemberRate = 3.50m;
+            TwitchBitRate = 0.01m;
+            KickKickRate = 0.01m;
+            YouTubeSuperChatShare = 0.70m;
+            DonationShare = 1.00m;
+            CurrencyRates = CreateDefaultCurrencyRates();
+            IgnoreTestEvents = true;
+            IgnoreTwitchGiftSubFromGiftBomb = true;
+            ViewerAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public static Dictionary<string, decimal> CreateDefaultCurrencyRates()
+        {
+            return new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "USD", 1.00m },
+                { "EUR", 1.08m },
+                { "GBP", 1.27m },
+                { "CAD", 0.72m },
+                { "AUD", 0.65m },
+                { "BRL", 0.18m }
+            };
+        }
+
+        public void Normalize()
+        {
+            DisplayCurrency = string.IsNullOrWhiteSpace(DisplayCurrency)
+                ? "USD"
+                : DisplayCurrency.Trim().ToUpperInvariant();
+
+            if (TwitchPrimeRate < 0m) TwitchPrimeRate = 0m;
+            if (TwitchTier1Rate < 0m) TwitchTier1Rate = 0m;
+            if (TwitchTier2Rate < 0m) TwitchTier2Rate = 0m;
+            if (TwitchTier3Rate < 0m) TwitchTier3Rate = 0m;
+            if (KickSubRate < 0m) KickSubRate = 0m;
+            if (YouTubeMemberRate < 0m) YouTubeMemberRate = 0m;
+            if (TwitchBitRate < 0m) TwitchBitRate = 0m;
+            if (KickKickRate < 0m) KickKickRate = 0m;
+            if (YouTubeSuperChatShare < 0m) YouTubeSuperChatShare = 0m;
+            if (YouTubeSuperChatShare > 1m) YouTubeSuperChatShare = 1m;
+            if (DonationShare < 0m) DonationShare = 0m;
+            if (DonationShare > 1m) DonationShare = 1m;
+
+            if (CurrencyRates == null)
+                CurrencyRates = CreateDefaultCurrencyRates();
+            else
+            {
+                var normalizedRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in CurrencyRates)
+                {
+                    if (string.IsNullOrWhiteSpace(kv.Key) || kv.Value <= 0m) continue;
+                    normalizedRates[kv.Key.Trim().ToUpperInvariant()] = kv.Value;
+                }
+                CurrencyRates = normalizedRates;
+            }
+
+            if (!CurrencyRates.ContainsKey(DisplayCurrency))
+                CurrencyRates[DisplayCurrency] = 1.00m;
+
+            if (ViewerAliases == null)
+            {
+                ViewerAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                var normalizedAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in ViewerAliases)
+                {
+                    string aliasKey = EarningsMonth.NormalizeName(kv.Key);
+                    string target = (kv.Value ?? "").Trim();
+                    if (!string.IsNullOrEmpty(aliasKey) && !string.IsNullOrEmpty(target) &&
+                        !string.Equals(aliasKey, EarningsMonth.NormalizeName(target), StringComparison.OrdinalIgnoreCase))
+                    {
+                        normalizedAliases[aliasKey] = target;
+                    }
+                }
+                ViewerAliases = normalizedAliases;
+            }
+        }
+
+        public EarningsSettings Clone()
+        {
+            return new EarningsSettings
+            {
+                ShowEstimatedEarnings = ShowEstimatedEarnings,
+                DisplayCurrency = DisplayCurrency ?? "USD",
+                TwitchPrimeRate = TwitchPrimeRate,
+                TwitchTier1Rate = TwitchTier1Rate,
+                TwitchTier2Rate = TwitchTier2Rate,
+                TwitchTier3Rate = TwitchTier3Rate,
+                KickSubRate = KickSubRate,
+                YouTubeMemberRate = YouTubeMemberRate,
+                TwitchBitRate = TwitchBitRate,
+                KickKickRate = KickKickRate,
+                YouTubeSuperChatShare = YouTubeSuperChatShare,
+                DonationShare = DonationShare,
+                CurrencyRates = new Dictionary<string, decimal>(CurrencyRates ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase),
+                IgnoreTestEvents = IgnoreTestEvents,
+                IgnoreTwitchGiftSubFromGiftBomb = IgnoreTwitchGiftSubFromGiftBomb,
+                ViewerAliases = new Dictionary<string, string>(ViewerAliases ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase)
+            };
+        }
+
+        public decimal EstimateEntryValue(ViewerEarningEntry entry)
+        {
+            if (entry == null) return 0m;
+
+            decimal total = 0m;
+            total += EstimateTierMap(entry.SubsByTier);
+            total += EstimateTierMap(entry.ResubsByTier);
+            total += EstimateTierMap(entry.GiftedSubsByTier);
+            total += entry.Bits * TwitchBitRate;
+            total += entry.Kicks * KickKickRate;
+            total += ConvertCurrencyMap(entry.DonationsByCurrency) * DonationShare;
+            total += ConvertCurrencyMap(entry.SuperChatsByCurrency) * YouTubeSuperChatShare;
+            return Math.Round(total, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public decimal GetSubRateForTier(string tier)
+        {
+            string normalized = (tier ?? "").Trim();
+            if (string.Equals(normalized, EarningsTier.Prime, StringComparison.OrdinalIgnoreCase))
+                return TwitchPrimeRate;
+            if (string.Equals(normalized, EarningsTier.Tier1, StringComparison.OrdinalIgnoreCase))
+                return TwitchTier1Rate;
+            if (string.Equals(normalized, EarningsTier.Tier2, StringComparison.OrdinalIgnoreCase))
+                return TwitchTier2Rate;
+            if (string.Equals(normalized, EarningsTier.Tier3, StringComparison.OrdinalIgnoreCase))
+                return TwitchTier3Rate;
+            if (normalized.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
+                return KickSubRate;
+            if (normalized.StartsWith("YT", StringComparison.OrdinalIgnoreCase) ||
+                normalized.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
+                return YouTubeMemberRate;
+            return TwitchTier1Rate;
+        }
+
+        public decimal ConvertToDisplayCurrency(decimal amount, string currencyCode)
+        {
+            if (amount <= 0m) return 0m;
+            string code = string.IsNullOrWhiteSpace(currencyCode)
+                ? DisplayCurrency
+                : currencyCode.Trim().ToUpperInvariant();
+
+            if (string.Equals(code, DisplayCurrency, StringComparison.OrdinalIgnoreCase))
+                return amount;
+
+            decimal rate;
+            if (CurrencyRates != null && CurrencyRates.TryGetValue(code, out rate) && rate > 0m)
+                return amount * rate;
+
+            return amount;
+        }
+
+        private decimal EstimateTierMap(IDictionary<string, int> byTier)
+        {
+            if (byTier == null || byTier.Count == 0)
+                return 0m;
+
+            decimal sum = 0m;
+            foreach (var kv in byTier)
+            {
+                if (kv.Value <= 0) continue;
+                sum += kv.Value * GetSubRateForTier(kv.Key);
+            }
+            return sum;
+        }
+
+        private decimal ConvertCurrencyMap(IDictionary<string, decimal> byCurrency)
+        {
+            if (byCurrency == null || byCurrency.Count == 0)
+                return 0m;
+
+            decimal sum = 0m;
+            foreach (var kv in byCurrency)
+            {
+                if (kv.Value <= 0m) continue;
+                sum += ConvertToDisplayCurrency(kv.Value, kv.Key);
+            }
+            return sum;
+        }
+    }
+
+    public sealed class EarningsData
+    {
+        [JsonProperty("version")]
+        public int Version { get; set; }
+
+        [JsonProperty("settings")]
+        public EarningsSettings Settings { get; set; }
+
+        [JsonProperty("entries")]
+        public List<ViewerEarningEntry> Entries { get; set; }
+
+        public EarningsData()
+        {
+            Version = 1;
+            Settings = new EarningsSettings();
+            Entries = new List<ViewerEarningEntry>();
+        }
+
+        public void Normalize()
+        {
+            if (Version <= 0) Version = 1;
+            if (Settings == null) Settings = new EarningsSettings();
+            Settings.Normalize();
+            if (Entries == null) Entries = new List<ViewerEarningEntry>();
+            Entries = Entries.Where(e => e != null && !string.IsNullOrWhiteSpace(e.MonthKey)).ToList();
+            foreach (var entry in Entries)
+                entry.Normalize();
+        }
+
+        public EarningsData Clone()
+        {
+            return new EarningsData
+            {
+                Version = Version,
+                Settings = (Settings ?? new EarningsSettings()).Clone(),
+                Entries = (Entries ?? new List<ViewerEarningEntry>()).Select(e => e.Clone()).ToList()
+            };
+        }
+    }
+
+    public sealed class IncomingEarning
+    {
+        public string Platform { get; set; }
+        public string Kind { get; set; }
+        public string UserId { get; set; }
+        public string DisplayName { get; set; }
+        public string UserLogin { get; set; }
+        public string Tier { get; set; }
+        public int Quantity { get; set; }
+        public long Bits { get; set; }
+        public long Kicks { get; set; }
+        public decimal Amount { get; set; }
+        public string Currency { get; set; }
+        public string Note { get; set; }
+        public string DedupKey { get; set; }
+        public DateTimeOffset At { get; set; }
+        public bool IsAnonymous { get; set; }
+    }
+}
