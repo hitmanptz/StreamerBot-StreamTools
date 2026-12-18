@@ -51,9 +51,10 @@
         <div class="nav-group">
           <div class="nav-group-title">Modules</div>
           <ul class="nav-list">
-            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">3</span></a></li>
+            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">4</span></a></li>
             <li><a class="nav-link" href="modules.html#action-paywall">Action Paywall</a></li>
             <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#earnings-tracker">Earnings Tracker</a></li>
             <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
           </ul>
         </div>
@@ -107,6 +108,7 @@
 │       └── release.yml             # Builds &amp; publishes StreamTools.dll releases
 ├── actions/
 │   ├── stream-tools-full.sb        # Recommended all-in-one bundle: adds/updates all supported actions
+│   ├── record-earning.sb           # Granular bundle: Stream Tools + Recording Earning (23 pre-configured triggers)
 │   ├── raid-incoming_raid-ended.sb # Granular bundle: Stream Tools + Raid Incoming &amp; Raid Ended
 │   ├── stream-tools.sb             # Granular: standalone Stream Tools launcher action only
 │   └── auto-shoutout.sb            # Granular: Streamer.bot action for Auto Shoutouts only
@@ -139,6 +141,14 @@
 │       │   ├── AutoShoutoutsModule.cs
 │       │   ├── AutoShoutoutsView.cs
 │       │   └── AutoShoutoutsStore.cs
+│       ├── EarningsTracker/
+│       │   ├── manifest.json
+│       │   ├── EarningsTrackerModule.cs
+│       │   ├── EarningsTrackerView.cs
+│       │   ├── EarningsDialogs.cs
+│       │   ├── EarningsModels.cs
+│       │   ├── EarningsRecorder.cs
+│       │   └── EarningsStore.cs
 │       └── RaidStats/
 │           ├── manifest.json
 │           ├── RaidStatsModule.cs

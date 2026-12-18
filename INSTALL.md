@@ -6,4 +6,6 @@
 
 > **Action Paywall:** Add **Core → C# → Execute C# Method** (targeting **Stream Tools → `CheckPaywall`**) as the first sub-action of any action you want gated.
 >
+> **Earnings Tracker:** Included in `stream-tools-full.sb`, or import `record-earning.sb` individually to automatically add the **Recording Earning** action with all triggers pre-configured.
+>
 > For full setup instructions, granular action imports, and troubleshooting, see the [Installation Guide](https://hitmanptz.github.io/StreamerBot-StreamTools/installation.html).
