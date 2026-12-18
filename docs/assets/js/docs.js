@@ -118,13 +118,13 @@
       title: "Installation & Setup",
       page: "installation.html",
       section: "Get Started",
-      keywords: "install dlls common references cphinline.cs streamtools.dll import actions .sb setup"
+      keywords: "install dlls common references cphinline.cs streamtools.dll import actions .sb stream-tools-full.sb granular setup"
     },
     {
       title: "Importing Module Actions (.sb)",
       page: "installation.html#import-actions",
       section: "Installation",
-      keywords: "import auto-shoutout.sb streamer.bot actions raid triggers recordincomingraid recordoutgoingraid"
+      keywords: "import stream-tools-full.sb stream-tools.sb raid-incoming_raid-ended.sb auto-shoutout.sb granular streamer.bot actions raid triggers recordincomingraid recordoutgoingraid"
     },
     {
       title: "Included Modules Overview",

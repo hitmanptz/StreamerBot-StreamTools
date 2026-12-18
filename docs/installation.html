@@ -111,7 +111,8 @@
           <ul>
             <li><code>StreamTools.dll</code> — The compiled StreamTool host and all built-in modules.</li>
             <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids, and evaluates action paywalls.</li>
-            <li><code>*.sb</code> action files (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Ready-to-import Streamer.bot action bundles for launching StreamTool and wiring module triggers.</li>
+            <li><code>stream-tools-full.sb</code> <span class="pill green">Recommended</span> — All-in-one Streamer.bot action bundle that adds or updates every action supported by Stream Tools in a single import.</li>
+            <li>Granular <code>.sb</code> action files (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Optional individual imports if you only want specific actions.</li>
           </ul>
         </li>
 
@@ -157,29 +158,33 @@
         </li>
 
         <li class="step-item">
-          <h3 class="step-title">Create the StreamTool Launcher Action</h3>
+          <h3 class="step-title">Import the StreamTool Actions</h3>
           <p>
-            You can add the Stream Tools action using one of the options below:
+            You can add the Stream Tools actions using one of the options below:
           </p>
 
-          <p><strong>Option A: Import <code>actions/raid-incoming_raid-ended.sb</code> <span class="pill green">Recommended</span></strong></p>
+          <p><strong>Option A: Import <code>actions/stream-tools-full.sb</code> <span class="pill green">Recommended</span></strong></p>
           <p>
-            This bundle includes the <strong>Stream Tools</strong> launcher action along with the
-            <strong>Raid Incoming</strong> and <strong>Raid Ended</strong> actions required for the Raid Stats module.
+            This is the <strong>fastest and simplest</strong> way to install or update Stream Tools. A single import
+            adds or updates all supported Streamer.bot actions at once—including the <strong>Stream Tools</strong>
+            launcher, <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>, and <strong>Auto Shoutout</strong>.
           </p>
           <ol>
-            <li>Download <code>raid-incoming_raid-ended.sb</code> from the latest GitHub Release (or the repository's <code>actions/</code> folder).</li>
+            <li>Download <code>stream-tools-full.sb</code> from the latest GitHub Release (or the repository's <code>actions/</code> folder).</li>
             <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
-            <li>Drag and drop <code>raid-incoming_raid-ended.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
+            <li>Drag and drop <code>stream-tools-full.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
           </ol>
 
-          <p><strong>Option B: Import <code>actions/stream-tools.sb</code> Only</strong></p>
+          <p><strong>Option B: Granular <code>.sb</code> Imports</strong></p>
           <p>
-            If you do not want or need the Raid Stats module, you can import just <code>actions/stream-tools.sb</code>
-            for the launcher action alone. You can always import <code>actions/raid-incoming_raid-ended.sb</code>
-            at a later time if you decide to use Raid Stats—note that doing so will <strong>replace</strong> your
-            existing Stream Tools action.
+            If you prefer to install only the actions for specific modules instead of the full bundle, you can import
+            the individual <code>.sb</code> files separately:
           </p>
+          <ul>
+            <li><code>actions/raid-incoming_raid-ended.sb</code> — Imports the <strong>Stream Tools</strong> launcher together with <strong>Raid Incoming</strong> and <strong>Raid Ended</strong> (for Raid Stats). Importing this replaces any existing Stream Tools action.</li>
+            <li><code>actions/stream-tools.sb</code> — Imports the standalone <strong>Stream Tools</strong> launcher action only (without Raid Stats or Auto Shoutouts).</li>
+            <li><code>actions/auto-shoutout.sb</code> — Imports the <strong>Auto Shoutout</strong> action only (for the Auto Shoutouts module).</li>
+          </ul>
 
           <p><strong>Option C: Create Manually</strong></p>
           <ol>
@@ -201,8 +206,9 @@
         <div class="callout-title">// Important: Module-Specific Bot Actions</div>
         <p>
           Some modules only provide a UI inside StreamTool, while others rely on <strong>Streamer.bot actions
-          or triggers</strong> to automate behavior live on stream. Make sure to import or connect the actions
-          for the modules you plan to use.
+          or triggers</strong> to automate behavior live on stream. Importing <code>actions/stream-tools-full.sb</code>
+          is the fastest and simplest way to add or update all importable actions at once; if you prefer granular
+          imports, use the individual <code>.sb</code> files below.
         </p>
       </div>
 
@@ -228,17 +234,18 @@
               <td><strong>Auto Shoutouts</strong></td>
               <td><span class="pill red">Import .sb Action</span></td>
               <td>
-                Import <code>actions/auto-shoutout.sb</code> in Streamer.bot via
-                <strong>Import</strong> (top toolbar) so chat messages from listed regulars automatically trigger a shoutout.
+                Included in <code>actions/stream-tools-full.sb</code>, or import <code>actions/auto-shoutout.sb</code>
+                individually via <strong>Import</strong> (top toolbar) so chat messages from listed regulars
+                automatically trigger a shoutout.
               </td>
             </tr>
             <tr>
               <td><strong>Raid Stats</strong></td>
               <td><span class="pill red">Import .sb Action</span></td>
               <td>
-                Import <code>actions/raid-incoming_raid-ended.sb</code> (contains <strong>Raid Incoming</strong>,
-                <strong>Raid Ended</strong>, and the <strong>Stream Tools</strong> action). If you already have the
-                Stream Tools action imported, it will be replaced automatically.
+                Included in <code>actions/stream-tools-full.sb</code>, or import <code>actions/raid-incoming_raid-ended.sb</code>
+                individually (contains <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>, and the
+                <strong>Stream Tools</strong> action; replaces an existing Stream Tools action).
               </td>
             </tr>
             <tr>
@@ -252,7 +259,7 @@
 
       <h3 id="how-to-import-sb">How to Import a <code>.sb</code> Action File</h3>
       <ol>
-        <li>Download the <code>.sb</code> file from the latest GitHub Release or the repository's <code>actions/</code> folder (e.g., <code>auto-shoutout.sb</code>).</li>
+        <li>Download <code>stream-tools-full.sb</code> (recommended for all actions in one import) or an individual granular <code>.sb</code> file (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, or <code>auto-shoutout.sb</code>) from the latest GitHub Release or the repository's <code>actions/</code> folder.</li>
         <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
         <li>Drag and drop the <code>.sb</code> file (or paste its import string) into the Import dialog.</li>
         <li>Review the actions and triggers listed, then click <strong>Import</strong>.</li>
@@ -287,9 +294,11 @@
 
       <h3 id="wiring-raid-stats">Raid Stats Actions &amp; Manual Wiring</h3>
       <p>
-        The easiest way to set up Raid Stats is to import <code>actions/raid-incoming_raid-ended.sb</code>, which
-        already includes the <strong>Raid Incoming</strong>, <strong>Raid Ended</strong>, and <strong>Stream Tools</strong>
-        actions pre-configured. If a Stream Tools action already exists in your bot, importing this file will replace it.
+        The fastest way to set up Raid Stats (along with all other supported Stream Tools actions) is to import
+        <code>actions/stream-tools-full.sb</code>. For a granular import without Auto Shoutouts, you can import
+        <code>actions/raid-incoming_raid-ended.sb</code>, which includes the <strong>Raid Incoming</strong>,
+        <strong>Raid Ended</strong>, and <strong>Stream Tools</strong> actions pre-configured. If a Stream Tools
+        action already exists in your bot, importing either bundle will update/replace it.
       </p>
       <p>
         If you prefer to wire triggers manually, <code>CPHInline.cs</code> exposes two entry methods for raid tracking:
