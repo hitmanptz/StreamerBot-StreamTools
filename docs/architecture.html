@@ -111,7 +111,7 @@
 │   └── auto-shoutout.sb            # Importable Streamer.bot action for Auto Shoutouts
 ├── docs/                           # Static Cyberpunk documentation site
 ├── scripts/
-│   └── build-release.ps1           # Manifest validation, Release build &amp; MODULES.md generator
+│   └── build-release.ps1           # Manifest validation, Release build &amp; release notes generator
 ├── src/
 │   ├── StreamTools.csproj          # .NET Framework 4.8.1 (net481), C# 7.3, WinForms
 │   ├── Core/
@@ -146,8 +146,10 @@
 │           ├── RaidHistoryStore.cs
 │           ├── RaidRecord.cs
 │           └── RaidSummary.cs
+├── CHANGES.md                      # Release notes for the upcoming release (included when non-empty)
 ├── CPHInline.cs                    # Streamer.bot C# bridge script
 ├── CONTRIBUTE.md                   # Contributor guidelines
+├── INSTALL.md                      # Quick installation steps included in GitHub Releases
 ├── LICENSE                         # MIT License
 └── README.md</code></pre>
       </div>
@@ -273,7 +275,7 @@
         <li><strong>Manifest Validation:</strong> Scans every directory in <code>src/Modules/</code> and fails the build if <code>manifest.json</code> is missing or lacks <code>name</code>, <code>version</code>, or <code>author</code>.</li>
         <li><strong>Compile:</strong> Runs <code>dotnet build src/StreamTools.csproj -c Release -o dist</code> targeting <code>net481</code> with C# 7.3 and embedded debug symbols.</li>
         <li><strong>Trim Output:</strong> Removes auxiliary DLLs (such as <code>Newtonsoft.Json.dll</code>, already provided by Streamer.bot) so <code>dist/</code> contains only <code>StreamTools.dll</code>.</li>
-        <li><strong>Release Notes:</strong> Generates <code>dist/MODULES.md</code> listing every included module, version, author, and collaborators.</li>
+        <li><strong>Release Notes:</strong> Generates <code>dist/MODULES.md</code> listing every included module, version, author, and collaborators, and assembles <code>dist/RELEASE_NOTES.md</code> combining the module list, <code>INSTALL.md</code>, and (when non-empty) <code>CHANGES.md</code>.</li>
         <li><strong>GitHub Release:</strong> On pushes to <code>main</code> touching <code>src/**</code>, <code>scripts/**</code>, <code>.sb</code> files under <code>actions/</code>, or <code>CPHInline.cs</code>, <code>.github/workflows/release.yml</code> automatically publishes a tagged release attaching <code>StreamTools.dll</code>, <code>CPHInline.cs</code>, and all <code>.sb</code> action files under <code>actions/</code>.</li>
       </ol>
 

@@ -33,7 +33,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: StreamTools v1.0.${{ github.run_number }}
-          body_path: dist/MODULES.md
+          body_path: dist/RELEASE_NOTES.md
           files: |
             dist/StreamTools.dll
             CPHInline.cs
