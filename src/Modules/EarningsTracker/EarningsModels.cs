@@ -711,45 +711,6 @@ namespace StreamTools.Modules.EarningsTracker
 
     public sealed class EarningsSettings
     {
-        [JsonProperty("showEstimatedEarnings")]
-        public bool ShowEstimatedEarnings { get; set; }
-
-        [JsonProperty("displayCurrency")]
-        public string DisplayCurrency { get; set; }
-
-        [JsonProperty("twitchPrimeRate")]
-        public decimal TwitchPrimeRate { get; set; }
-
-        [JsonProperty("twitchTier1Rate")]
-        public decimal TwitchTier1Rate { get; set; }
-
-        [JsonProperty("twitchTier2Rate")]
-        public decimal TwitchTier2Rate { get; set; }
-
-        [JsonProperty("twitchTier3Rate")]
-        public decimal TwitchTier3Rate { get; set; }
-
-        [JsonProperty("kickSubRate")]
-        public decimal KickSubRate { get; set; }
-
-        [JsonProperty("youtubeMemberRate")]
-        public decimal YouTubeMemberRate { get; set; }
-
-        [JsonProperty("twitchBitRate")]
-        public decimal TwitchBitRate { get; set; }
-
-        [JsonProperty("kickKickRate")]
-        public decimal KickKickRate { get; set; }
-
-        [JsonProperty("youtubeSuperChatShare")]
-        public decimal YouTubeSuperChatShare { get; set; }
-
-        [JsonProperty("donationShare")]
-        public decimal DonationShare { get; set; }
-
-        [JsonProperty("currencyRates")]
-        public Dictionary<string, decimal> CurrencyRates { get; set; }
-
         [JsonProperty("ignoreTestEvents")]
         public bool IgnoreTestEvents { get; set; }
 
@@ -761,72 +722,13 @@ namespace StreamTools.Modules.EarningsTracker
 
         public EarningsSettings()
         {
-            ShowEstimatedEarnings = true;
-            DisplayCurrency = "USD";
-            TwitchPrimeRate = 2.50m;
-            TwitchTier1Rate = 2.50m;
-            TwitchTier2Rate = 5.00m;
-            TwitchTier3Rate = 12.50m;
-            KickSubRate = 4.75m;
-            YouTubeMemberRate = 3.50m;
-            TwitchBitRate = 0.01m;
-            KickKickRate = 0.01m;
-            YouTubeSuperChatShare = 0.70m;
-            DonationShare = 1.00m;
-            CurrencyRates = CreateDefaultCurrencyRates();
             IgnoreTestEvents = true;
             IgnoreTwitchGiftSubFromGiftBomb = true;
             ViewerAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         }
 
-        public static Dictionary<string, decimal> CreateDefaultCurrencyRates()
-        {
-            return new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "USD", 1.00m },
-                { "EUR", 1.08m },
-                { "GBP", 1.27m },
-                { "CAD", 0.72m },
-                { "AUD", 0.65m },
-                { "BRL", 0.18m }
-            };
-        }
-
         public void Normalize()
         {
-            DisplayCurrency = string.IsNullOrWhiteSpace(DisplayCurrency)
-                ? "USD"
-                : DisplayCurrency.Trim().ToUpperInvariant();
-
-            if (TwitchPrimeRate < 0m) TwitchPrimeRate = 0m;
-            if (TwitchTier1Rate < 0m) TwitchTier1Rate = 0m;
-            if (TwitchTier2Rate < 0m) TwitchTier2Rate = 0m;
-            if (TwitchTier3Rate < 0m) TwitchTier3Rate = 0m;
-            if (KickSubRate < 0m) KickSubRate = 0m;
-            if (YouTubeMemberRate < 0m) YouTubeMemberRate = 0m;
-            if (TwitchBitRate < 0m) TwitchBitRate = 0m;
-            if (KickKickRate < 0m) KickKickRate = 0m;
-            if (YouTubeSuperChatShare < 0m) YouTubeSuperChatShare = 0m;
-            if (YouTubeSuperChatShare > 1m) YouTubeSuperChatShare = 1m;
-            if (DonationShare < 0m) DonationShare = 0m;
-            if (DonationShare > 1m) DonationShare = 1m;
-
-            if (CurrencyRates == null)
-                CurrencyRates = CreateDefaultCurrencyRates();
-            else
-            {
-                var normalizedRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-                foreach (var kv in CurrencyRates)
-                {
-                    if (string.IsNullOrWhiteSpace(kv.Key) || kv.Value <= 0m) continue;
-                    normalizedRates[kv.Key.Trim().ToUpperInvariant()] = kv.Value;
-                }
-                CurrencyRates = normalizedRates;
-            }
-
-            if (!CurrencyRates.ContainsKey(DisplayCurrency))
-                CurrencyRates[DisplayCurrency] = 1.00m;
-
             if (ViewerAliases == null)
             {
                 ViewerAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -852,107 +754,10 @@ namespace StreamTools.Modules.EarningsTracker
         {
             return new EarningsSettings
             {
-                ShowEstimatedEarnings = ShowEstimatedEarnings,
-                DisplayCurrency = DisplayCurrency ?? "USD",
-                TwitchPrimeRate = TwitchPrimeRate,
-                TwitchTier1Rate = TwitchTier1Rate,
-                TwitchTier2Rate = TwitchTier2Rate,
-                TwitchTier3Rate = TwitchTier3Rate,
-                KickSubRate = KickSubRate,
-                YouTubeMemberRate = YouTubeMemberRate,
-                TwitchBitRate = TwitchBitRate,
-                KickKickRate = KickKickRate,
-                YouTubeSuperChatShare = YouTubeSuperChatShare,
-                DonationShare = DonationShare,
-                CurrencyRates = new Dictionary<string, decimal>(CurrencyRates ?? new Dictionary<string, decimal>(), StringComparer.OrdinalIgnoreCase),
                 IgnoreTestEvents = IgnoreTestEvents,
                 IgnoreTwitchGiftSubFromGiftBomb = IgnoreTwitchGiftSubFromGiftBomb,
                 ViewerAliases = new Dictionary<string, string>(ViewerAliases ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase)
             };
-        }
-
-        public decimal EstimateEntryValue(ViewerEarningEntry entry)
-        {
-            if (entry == null) return 0m;
-
-            decimal total = 0m;
-            total += EstimateTierMap(entry.SubsByTier);
-            total += EstimateTierMap(entry.ResubsByTier);
-            total += EstimateTierMap(entry.GiftedSubsByTier);
-            total += entry.Bits * TwitchBitRate;
-            total += entry.Kicks * KickKickRate;
-            total += ConvertCurrencyMap(entry.DonationsByCurrency) * DonationShare;
-            total += ConvertCurrencyMap(entry.SuperChatsByCurrency) * YouTubeSuperChatShare;
-            return Math.Round(total, 2, MidpointRounding.AwayFromZero);
-        }
-
-        public decimal GetSubRateForTier(string tier)
-        {
-            string normalized = (tier ?? "").Trim();
-            if (string.Equals(normalized, EarningsTier.Prime, StringComparison.OrdinalIgnoreCase))
-                return TwitchPrimeRate;
-            if (string.Equals(normalized, EarningsTier.Tier1, StringComparison.OrdinalIgnoreCase))
-                return TwitchTier1Rate;
-            if (string.Equals(normalized, EarningsTier.Tier2, StringComparison.OrdinalIgnoreCase))
-                return TwitchTier2Rate;
-            if (string.Equals(normalized, EarningsTier.Tier3, StringComparison.OrdinalIgnoreCase))
-                return TwitchTier3Rate;
-            if (normalized.StartsWith("Kick", StringComparison.OrdinalIgnoreCase))
-                return KickSubRate;
-            if (normalized.StartsWith("YT", StringComparison.OrdinalIgnoreCase) ||
-                normalized.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
-                return YouTubeMemberRate;
-            // Ko-fi subscriptions & Patreon pledges carry their exact paid currency amount in DonationsByCurrency
-            if (normalized.StartsWith("Ko-fi", StringComparison.OrdinalIgnoreCase) ||
-                normalized.StartsWith("Kofi", StringComparison.OrdinalIgnoreCase) ||
-                normalized.StartsWith("Patreon", StringComparison.OrdinalIgnoreCase))
-                return 0m;
-            return TwitchTier1Rate;
-        }
-
-        public decimal ConvertToDisplayCurrency(decimal amount, string currencyCode)
-        {
-            if (amount <= 0m) return 0m;
-            string code = string.IsNullOrWhiteSpace(currencyCode)
-                ? DisplayCurrency
-                : currencyCode.Trim().ToUpperInvariant();
-
-            if (string.Equals(code, DisplayCurrency, StringComparison.OrdinalIgnoreCase))
-                return amount;
-
-            decimal rate;
-            if (CurrencyRates != null && CurrencyRates.TryGetValue(code, out rate) && rate > 0m)
-                return amount * rate;
-
-            return amount;
-        }
-
-        private decimal EstimateTierMap(IDictionary<string, int> byTier)
-        {
-            if (byTier == null || byTier.Count == 0)
-                return 0m;
-
-            decimal sum = 0m;
-            foreach (var kv in byTier)
-            {
-                if (kv.Value <= 0) continue;
-                sum += kv.Value * GetSubRateForTier(kv.Key);
-            }
-            return sum;
-        }
-
-        private decimal ConvertCurrencyMap(IDictionary<string, decimal> byCurrency)
-        {
-            if (byCurrency == null || byCurrency.Count == 0)
-                return 0m;
-
-            decimal sum = 0m;
-            foreach (var kv in byCurrency)
-            {
-                if (kv.Value <= 0m) continue;
-                sum += ConvertToDisplayCurrency(kv.Value, kv.Key);
-            }
-            return sum;
         }
     }
 

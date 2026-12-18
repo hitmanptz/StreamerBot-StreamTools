@@ -34,16 +34,14 @@ namespace StreamTools.Modules.EarningsTracker
         private readonly Button closeButton = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.OK };
 
         private ViewerEarningEntry entry;
-        private EarningsSettings settings;
 
         public bool DataChanged { get; private set; }
 
-        public ViewerDetailsDialog(EarningsStore store, ViewerEarningEntry entry, EarningsSettings settings, bool readOnlyMode)
+        public ViewerDetailsDialog(EarningsStore store, ViewerEarningEntry entry, bool readOnlyMode)
         {
             this.store = store;
             this.entry = entry.Clone();
             this.entryId = entry.Id;
-            this.settings = settings ?? new EarningsSettings();
             this.readOnlyMode = readOnlyMode;
 
             Text = "Viewer Details — " + entry.DisplayName;
@@ -101,11 +99,7 @@ namespace StreamTools.Modules.EarningsTracker
                 ? "All Time"
                 : EarningsMonth.FormatMonthLabel(entry.MonthKey);
 
-            string estText = settings.ShowEstimatedEarnings
-                ? "  ·  Est. " + ViewerEarningEntry.FormatCurrencyAmount(settings.EstimateEntryValue(entry), settings.DisplayCurrency)
-                : "";
-
-            headerLabel.Text = entry.DisplayName + "  (" + monthLabel + ")" + estText;
+            headerLabel.Text = entry.DisplayName + "  (" + monthLabel + ")";
 
             var metaParts = new List<string>
             {
@@ -220,7 +214,6 @@ namespace StreamTools.Modules.EarningsTracker
                 }
 
                 entry = updated;
-                settings = refreshed.Settings;
                 BindEntry();
             }
             catch (Exception ex)

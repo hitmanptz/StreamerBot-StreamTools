@@ -43,8 +43,6 @@ namespace StreamTools.Modules.EarningsTracker
         private readonly Label summaryGiftedValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
         private readonly Label summaryBitsValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
         private readonly Label summaryDonationsValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Label summaryEstimatedValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Panel estimatedCard = new Panel();
 
         private readonly ComboBox monthFilterCombo = new ComboBox
         {
@@ -89,30 +87,6 @@ namespace StreamTools.Modules.EarningsTracker
         private readonly Label overviewStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
 
         // Settings controls
-        private readonly CheckBox showEstimatedCheck = new CheckBox
-        {
-            Text = "Show estimated monetary earnings column and monthly total",
-            AutoSize = true
-        };
-        private readonly TextBox displayCurrencyBox = new TextBox { Width = 80, AccessibleName = "Display currency code" };
-        private readonly NumericUpDown primeRateUpDown = CreateRateNumeric(2.50m);
-        private readonly NumericUpDown tier1RateUpDown = CreateRateNumeric(2.50m);
-        private readonly NumericUpDown tier2RateUpDown = CreateRateNumeric(5.00m);
-        private readonly NumericUpDown tier3RateUpDown = CreateRateNumeric(12.50m);
-        private readonly NumericUpDown kickSubRateUpDown = CreateRateNumeric(4.75m);
-        private readonly NumericUpDown ytMemberRateUpDown = CreateRateNumeric(3.50m);
-        private readonly NumericUpDown bitsPer100RateUpDown = CreateRateNumeric(1.00m);
-        private readonly NumericUpDown kicksPer100RateUpDown = CreateRateNumeric(1.00m);
-        private readonly NumericUpDown superChatSharePctUpDown = CreatePercentNumeric(70m);
-        private readonly NumericUpDown donationSharePctUpDown = CreatePercentNumeric(100m);
-        private readonly TextBox currencyRatesBox = new TextBox
-        {
-            Multiline = true,
-            ScrollBars = ScrollBars.Vertical,
-            Height = 95,
-            Dock = DockStyle.Fill,
-            AccessibleName = "Currency exchange rates"
-        };
         private readonly CheckBox ignoreTestsCheck = new CheckBox
         {
             Text = "Ignore Streamer.bot test events (isTest = true)",
@@ -125,13 +99,12 @@ namespace StreamTools.Modules.EarningsTracker
         };
         private readonly ListBox aliasesList = new ListBox
         {
-            Height = 100,
+            Height = 140,
             Dock = DockStyle.Fill,
             AccessibleName = "Saved viewer aliases"
         };
         private readonly Button removeAliasButton = new Button { Text = "Remove Selected Alias", AutoSize = true, Enabled = false };
         private readonly Button saveSettingsButton = new Button { Text = "Save Settings", AutoSize = true };
-        private readonly Button resetSettingsButton = new Button { Text = "Reset Defaults", AutoSize = true };
         private readonly Label settingsStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
 
         // State
@@ -151,7 +124,7 @@ namespace StreamTools.Modules.EarningsTracker
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
             var overviewPage = new TabPage("Monthly Tracker") { Padding = new Padding(10) };
-            var settingsPage = new TabPage("Rates & Settings") { Padding = new Padding(10) };
+            var settingsPage = new TabPage("Settings") { Padding = new Padding(10) };
 
             overviewPage.Controls.Add(BuildOverviewLayout());
             settingsPage.Controls.Add(BuildSettingsLayout());
@@ -256,14 +229,6 @@ namespace StreamTools.Modules.EarningsTracker
             strip.Controls.Add(CreateSummaryCard("Bits & Kicks", summaryBitsValue));
             strip.Controls.Add(CreateSummaryCard("Donations & Supers", summaryDonationsValue));
 
-            estimatedCard.BorderStyle = BorderStyle.FixedSingle;
-            estimatedCard.BackColor = SystemColors.Window;
-            estimatedCard.AutoSize = true;
-            estimatedCard.Padding = new Padding(10, 6, 12, 6);
-            estimatedCard.Margin = new Padding(0, 0, 8, 6);
-            PopulateCard(estimatedCard, "Est. Earnings", summaryEstimatedValue);
-            strip.Controls.Add(estimatedCard);
-
             return strip;
         }
 
@@ -311,61 +276,16 @@ namespace StreamTools.Modules.EarningsTracker
                 Dock = DockStyle.Top,
                 AutoSize = true,
                 ColumnCount = 1,
-                RowCount = 5
+                RowCount = 4
             };
 
-            // Group 1: Estimated earnings rates
-            var ratesGroup = new GroupBox
-            {
-                Text = "Estimated Earnings & Payout Rates",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(12)
-            };
-            var ratesTable = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 4
-            };
-            ratesTable.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            ratesTable.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-            ratesTable.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            ratesTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-            ratesTable.SetColumnSpan(showEstimatedCheck, 4);
-            ratesTable.Controls.Add(showEstimatedCheck, 0, 0);
-
-            AddRatePair(ratesTable, 1, "Display currency (ISO)", displayCurrencyBox, "Twitch Prime sub", primeRateUpDown);
-            AddRatePair(ratesTable, 2, "Twitch Tier 1 sub", tier1RateUpDown, "Twitch Tier 2 sub", tier2RateUpDown);
-            AddRatePair(ratesTable, 3, "Twitch Tier 3 sub", tier3RateUpDown, "Kick sub", kickSubRateUpDown);
-            AddRatePair(ratesTable, 4, "YouTube membership", ytMemberRateUpDown, "Twitch Bits (per 100)", bitsPer100RateUpDown);
-            AddRatePair(ratesTable, 5, "Kick Kicks (per 100)", kicksPer100RateUpDown, "YT Super Chat share %", superChatSharePctUpDown);
-            AddRatePair(ratesTable, 6, "Donation net share %", donationSharePctUpDown, null, null);
-
-            var fxLabel = new Label
-            {
-                Text = "Exchange rates to display currency (one per line, e.g. EUR=1.08):",
-                AutoSize = true,
-                Margin = new Padding(0, 10, 0, 4)
-            };
-            ratesTable.SetColumnSpan(fxLabel, 4);
-            ratesTable.Controls.Add(fxLabel, 0, 7);
-
-            ratesTable.SetColumnSpan(currencyRatesBox, 4);
-            ratesTable.Controls.Add(currencyRatesBox, 0, 8);
-
-            ratesGroup.Controls.Add(ratesTable);
-            root.Controls.Add(ratesGroup, 0, 0);
-
-            // Group 2: Tracking options
+            // Group 1: Tracking options
             var trackingGroup = new GroupBox
             {
                 Text = "Trigger & Deduplication Options",
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                Padding = new Padding(12),
-                Margin = new Padding(0, 10, 0, 0)
+                Padding = new Padding(12)
             };
             var trackingStack = new FlowLayoutPanel
             {
@@ -377,9 +297,9 @@ namespace StreamTools.Modules.EarningsTracker
             trackingStack.Controls.Add(ignoreTestsCheck);
             trackingStack.Controls.Add(ignoreGiftBombSubsCheck);
             trackingGroup.Controls.Add(trackingStack);
-            root.Controls.Add(trackingGroup, 0, 1);
+            root.Controls.Add(trackingGroup, 0, 0);
 
-            // Group 3: Saved aliases
+            // Group 2: Saved aliases
             var aliasGroup = new GroupBox
             {
                 Text = "Saved Cross-Platform / Donation Aliases",
@@ -406,7 +326,7 @@ namespace StreamTools.Modules.EarningsTracker
             removeAliasButton.Margin = new Padding(0, 6, 0, 0);
             aliasLayout.Controls.Add(removeAliasButton, 0, 2);
             aliasGroup.Controls.Add(aliasLayout);
-            root.Controls.Add(aliasGroup, 0, 2);
+            root.Controls.Add(aliasGroup, 0, 1);
 
             // Buttons
             var buttonRow = new FlowLayoutPanel
@@ -416,73 +336,12 @@ namespace StreamTools.Modules.EarningsTracker
                 Margin = new Padding(0, 12, 0, 0)
             };
             buttonRow.Controls.Add(saveSettingsButton);
-            buttonRow.Controls.Add(resetSettingsButton);
-            root.Controls.Add(buttonRow, 0, 3);
+            root.Controls.Add(buttonRow, 0, 2);
 
-            root.Controls.Add(settingsStatus, 0, 4);
+            root.Controls.Add(settingsStatus, 0, 3);
 
             scroll.Controls.Add(root);
             return scroll;
-        }
-
-        private static void AddRatePair(
-            TableLayoutPanel table,
-            int row,
-            string label1,
-            Control control1,
-            string label2,
-            Control control2)
-        {
-            table.Controls.Add(new Label
-            {
-                Text = label1,
-                AutoSize = true,
-                Anchor = AnchorStyles.Left,
-                Margin = new Padding(0, 6, 8, 4)
-            }, 0, row);
-
-            control1.Margin = new Padding(0, 3, 18, 3);
-            table.Controls.Add(control1, 1, row);
-
-            if (!string.IsNullOrEmpty(label2) && control2 != null)
-            {
-                table.Controls.Add(new Label
-                {
-                    Text = label2,
-                    AutoSize = true,
-                    Anchor = AnchorStyles.Left,
-                    Margin = new Padding(0, 6, 8, 4)
-                }, 2, row);
-
-                control2.Margin = new Padding(0, 3, 0, 3);
-                table.Controls.Add(control2, 3, row);
-            }
-        }
-
-        private static NumericUpDown CreateRateNumeric(decimal defaultValue)
-        {
-            return new NumericUpDown
-            {
-                Minimum = 0m,
-                Maximum = 10000m,
-                DecimalPlaces = 2,
-                Increment = 0.25m,
-                Value = defaultValue,
-                Width = 100
-            };
-        }
-
-        private static NumericUpDown CreatePercentNumeric(decimal defaultValue)
-        {
-            return new NumericUpDown
-            {
-                Minimum = 0m,
-                Maximum = 100m,
-                DecimalPlaces = 0,
-                Increment = 5m,
-                Value = defaultValue,
-                Width = 100
-            };
         }
 
         private void WireEvents()
@@ -517,7 +376,6 @@ namespace StreamTools.Modules.EarningsTracker
             aliasesList.SelectedIndexChanged += (s, e) => removeAliasButton.Enabled = aliasesList.SelectedItem != null;
             removeAliasButton.Click += (s, e) => RemoveSelectedAlias();
             saveSettingsButton.Click += (s, e) => SaveSettingsFromUi();
-            resetSettingsButton.Click += (s, e) => ResetSettingsDefaults();
         }
 
         private async Task ReloadAsync()
@@ -633,11 +491,11 @@ namespace StreamTools.Modules.EarningsTracker
             visibleEntries = activeMonthEntries
                 .Where(e => MatchesPlatformFilter(e, platformFilter))
                 .Where(e => MatchesSearchFilter(e, search))
-                .OrderByDescending(e => settings.EstimateEntryValue(e))
-                .ThenByDescending(e => e.LastAt)
+                .OrderByDescending(e => e.LastAt)
+                .ThenBy(e => e.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            UpdateSummaryCards(visibleEntries, settings);
+            UpdateSummaryCards(visibleEntries);
 
             var table = new DataTable();
             table.Columns.Add("EntryId", typeof(string));
@@ -650,11 +508,6 @@ namespace StreamTools.Modules.EarningsTracker
             table.Columns.Add("Kicks", typeof(long));
             table.Columns.Add("Donations", typeof(string));
             table.Columns.Add("Super Chats", typeof(string));
-
-            string estColumnName = "Est. (" + settings.DisplayCurrency + ")";
-            if (settings.ShowEstimatedEarnings)
-                table.Columns.Add(estColumnName, typeof(decimal));
-
             table.Columns.Add("Last Activity", typeof(DateTime));
 
             foreach (var entry in visibleEntries)
@@ -664,8 +517,7 @@ namespace StreamTools.Modules.EarningsTracker
                 string donationsText = ViewerEarningEntry.FormatCurrencyMap(entry.DonationsByCurrency);
                 string superChatsText = ViewerEarningEntry.FormatCurrencyMap(entry.SuperChatsByCurrency);
 
-                var values = new List<object>
-                {
+                table.Rows.Add(
                     entry.Id,
                     entry.DisplayName,
                     entry.CreatedPlatform,
@@ -675,14 +527,9 @@ namespace StreamTools.Modules.EarningsTracker
                     entry.Bits,
                     entry.Kicks,
                     string.IsNullOrEmpty(donationsText) ? (object)DBNull.Value : donationsText,
-                    string.IsNullOrEmpty(superChatsText) ? (object)DBNull.Value : superChatsText
-                };
-
-                if (settings.ShowEstimatedEarnings)
-                    values.Add(settings.EstimateEntryValue(entry));
-
-                values.Add(entry.LastAt == default(DateTimeOffset) ? (object)DBNull.Value : entry.LastAt.LocalDateTime);
-                table.Rows.Add(values.ToArray());
+                    string.IsNullOrEmpty(superChatsText) ? (object)DBNull.Value : superChatsText,
+                    entry.LastAt == default(DateTimeOffset) ? (object)DBNull.Value : entry.LastAt.LocalDateTime
+                );
             }
 
             var oldTable = grid.DataSource as DataTable;
@@ -732,7 +579,7 @@ namespace StreamTools.Modules.EarningsTracker
             }
         }
 
-        private void UpdateSummaryCards(IList<ViewerEarningEntry> entries, EarningsSettings settings)
+        private void UpdateSummaryCards(IList<ViewerEarningEntry> entries)
         {
             summaryViewersValue.Text = entries.Count.ToString("N0", CultureInfo.CurrentCulture);
 
@@ -741,7 +588,6 @@ namespace StreamTools.Modules.EarningsTracker
             var totalMoney = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
             long totalBits = 0;
             long totalKicks = 0;
-            decimal totalEst = 0m;
 
             foreach (var entry in entries)
             {
@@ -757,9 +603,6 @@ namespace StreamTools.Modules.EarningsTracker
                     AddDecimal(totalMoney, kv.Key, kv.Value);
                 foreach (var kv in entry.SuperChatsByCurrency)
                     AddDecimal(totalMoney, kv.Key, kv.Value);
-
-                if (settings.ShowEstimatedEarnings)
-                    totalEst += settings.EstimateEntryValue(entry);
             }
 
             string subsSummary = ViewerEarningEntry.FormatTierBreakdown(totalSelfSubs);
@@ -775,10 +618,6 @@ namespace StreamTools.Modules.EarningsTracker
 
             string moneySummary = ViewerEarningEntry.FormatCurrencyMap(totalMoney);
             summaryDonationsValue.Text = string.IsNullOrEmpty(moneySummary) ? "—" : moneySummary;
-
-            estimatedCard.Visible = settings.ShowEstimatedEarnings;
-            if (settings.ShowEstimatedEarnings)
-                summaryEstimatedValue.Text = "~" + ViewerEarningEntry.FormatCurrencyAmount(totalEst, settings.DisplayCurrency);
         }
 
         private static bool MatchesPlatformFilter(ViewerEarningEntry entry, string platformFilter)
@@ -841,7 +680,7 @@ namespace StreamTools.Modules.EarningsTracker
             if (selected == null) return;
 
             bool isAllTime = string.Equals(selectedMonthValue, AllTimeSentinel, StringComparison.OrdinalIgnoreCase);
-            using (var dialog = new ViewerDetailsDialog(store, selected, currentData.Settings, isAllTime))
+            using (var dialog = new ViewerDetailsDialog(store, selected, isAllTime))
             {
                 dialog.ShowDialog(FindForm());
                 if (dialog.DataChanged)
@@ -886,7 +725,7 @@ namespace StreamTools.Modules.EarningsTracker
                 ? EarningsMonth.CurrentMonthKey()
                 : selectedMonthValue;
 
-            using (var dialog = new ManualEarningDialog(defaultMonth, currentData.Settings.DisplayCurrency))
+            using (var dialog = new ManualEarningDialog(defaultMonth, "USD"))
             {
                 if (dialog.ShowDialog(FindForm()) != DialogResult.OK || dialog.Result == null)
                     return;
@@ -951,9 +790,8 @@ namespace StreamTools.Modules.EarningsTracker
 
                 try
                 {
-                    var settings = currentData.Settings ?? new EarningsSettings();
                     var sb = new StringBuilder();
-                    sb.AppendLine("Month,Viewer,CreatedIn,Platforms,SubsAndResubs,GiftedSubs,Bits,Kicks,Donations,SuperChats,EstimatedValue,Currency,LastActivity");
+                    sb.AppendLine("Month,Viewer,CreatedIn,Platforms,SubsAndResubs,GiftedSubs,Bits,Kicks,Donations,SuperChats,LastActivity");
 
                     foreach (var e in visibleEntries)
                     {
@@ -971,8 +809,6 @@ namespace StreamTools.Modules.EarningsTracker
                         sb.Append(e.Kicks.ToString(CultureInfo.InvariantCulture)).Append(',');
                         sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.DonationsByCurrency))).Append(',');
                         sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.SuperChatsByCurrency))).Append(',');
-                        sb.Append(settings.EstimateEntryValue(e).ToString("0.00", CultureInfo.InvariantCulture)).Append(',');
-                        sb.Append(CsvEscape(settings.DisplayCurrency)).Append(',');
                         sb.AppendLine(CsvEscape(e.LastAt == default(DateTimeOffset) ? "" : e.LastAt.ToLocalTime().ToString("s", CultureInfo.InvariantCulture)));
                     }
 
@@ -990,24 +826,6 @@ namespace StreamTools.Modules.EarningsTracker
         private void PopulateSettingsUi(EarningsSettings settings)
         {
             if (settings == null) settings = new EarningsSettings();
-
-            showEstimatedCheck.Checked = settings.ShowEstimatedEarnings;
-            displayCurrencyBox.Text = settings.DisplayCurrency;
-            SetNumeric(primeRateUpDown, settings.TwitchPrimeRate);
-            SetNumeric(tier1RateUpDown, settings.TwitchTier1Rate);
-            SetNumeric(tier2RateUpDown, settings.TwitchTier2Rate);
-            SetNumeric(tier3RateUpDown, settings.TwitchTier3Rate);
-            SetNumeric(kickSubRateUpDown, settings.KickSubRate);
-            SetNumeric(ytMemberRateUpDown, settings.YouTubeMemberRate);
-            SetNumeric(bitsPer100RateUpDown, settings.TwitchBitRate * 100m);
-            SetNumeric(kicksPer100RateUpDown, settings.KickKickRate * 100m);
-            SetNumeric(superChatSharePctUpDown, Math.Round(settings.YouTubeSuperChatShare * 100m, 0));
-            SetNumeric(donationSharePctUpDown, Math.Round(settings.DonationShare * 100m, 0));
-
-            var rateLines = settings.CurrencyRates
-                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(kv => kv.Key + "=" + kv.Value.ToString("0.####", CultureInfo.InvariantCulture));
-            currencyRatesBox.Text = string.Join(Environment.NewLine, rateLines);
 
             ignoreTestsCheck.Checked = settings.IgnoreTestEvents;
             ignoreGiftBombSubsCheck.Checked = settings.IgnoreTwitchGiftSubFromGiftBomb;
@@ -1029,42 +847,8 @@ namespace StreamTools.Modules.EarningsTracker
             try
             {
                 var updated = currentData.Settings.Clone();
-                updated.ShowEstimatedEarnings = showEstimatedCheck.Checked;
-                updated.DisplayCurrency = string.IsNullOrWhiteSpace(displayCurrencyBox.Text)
-                    ? "USD"
-                    : displayCurrencyBox.Text.Trim().ToUpperInvariant();
-                updated.TwitchPrimeRate = primeRateUpDown.Value;
-                updated.TwitchTier1Rate = tier1RateUpDown.Value;
-                updated.TwitchTier2Rate = tier2RateUpDown.Value;
-                updated.TwitchTier3Rate = tier3RateUpDown.Value;
-                updated.KickSubRate = kickSubRateUpDown.Value;
-                updated.YouTubeMemberRate = ytMemberRateUpDown.Value;
-                updated.TwitchBitRate = bitsPer100RateUpDown.Value / 100m;
-                updated.KickKickRate = kicksPer100RateUpDown.Value / 100m;
-                updated.YouTubeSuperChatShare = superChatSharePctUpDown.Value / 100m;
-                updated.DonationShare = donationSharePctUpDown.Value / 100m;
                 updated.IgnoreTestEvents = ignoreTestsCheck.Checked;
                 updated.IgnoreTwitchGiftSubFromGiftBomb = ignoreGiftBombSubsCheck.Checked;
-
-                var parsedRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-                var lines = currencyRatesBox.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var rawLine in lines)
-                {
-                    string line = rawLine.Trim();
-                    if (string.IsNullOrEmpty(line)) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq <= 0 || eq == line.Length - 1)
-                        throw new InvalidOperationException("Invalid exchange rate line: \"" + line + "\". Use CODE=RATE (e.g. EUR=1.08).");
-
-                    string code = line.Substring(0, eq).Trim().ToUpperInvariant();
-                    string rateText = line.Substring(eq + 1).Trim();
-                    decimal rate;
-                    if (!decimal.TryParse(rateText, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate <= 0m)
-                        throw new InvalidOperationException("Invalid numeric exchange rate for " + code + ": \"" + rateText + "\".");
-
-                    parsedRates[code] = rate;
-                }
-                updated.CurrencyRates = parsedRates;
                 updated.Normalize();
 
                 store.SaveSettings(updated);
@@ -1079,15 +863,6 @@ namespace StreamTools.Modules.EarningsTracker
                 settingsStatus.ForeColor = Color.Firebrick;
                 settingsStatus.Text = ex.Message;
             }
-        }
-
-        private void ResetSettingsDefaults()
-        {
-            var defaults = new EarningsSettings();
-            defaults.ViewerAliases = new Dictionary<string, string>(currentData.Settings.ViewerAliases, StringComparer.OrdinalIgnoreCase);
-            PopulateSettingsUi(defaults);
-            settingsStatus.ForeColor = SystemColors.ControlText;
-            settingsStatus.Text = "Default rates loaded. Click Save Settings to apply.";
         }
 
         private void RemoveSelectedAlias()
@@ -1110,13 +885,6 @@ namespace StreamTools.Modules.EarningsTracker
                 settingsStatus.ForeColor = Color.Firebrick;
                 settingsStatus.Text = ex.Message;
             }
-        }
-
-        private static void SetNumeric(NumericUpDown control, decimal value)
-        {
-            if (value < control.Minimum) value = control.Minimum;
-            if (value > control.Maximum) value = control.Maximum;
-            control.Value = value;
         }
 
         private static string CsvEscape(string value)
