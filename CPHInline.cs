@@ -2,12 +2,34 @@ using System;
 using System.Globalization;
 using StreamTools.Core;
 using StreamTools.Modules.ActionPaywall;
+using StreamTools.Modules.EarningsTracker;
 using StreamTools.Modules.RaidStats;
 
 public class CPHInline
 {
     public bool RecordIncomingRaid() => RecordRaid("incoming");
     public bool RecordOutgoingRaid() => RecordRaid("outgoing");
+
+    public bool RecordEarning()
+    {
+        try
+        {
+            string eventType = CPH.GetEventType().ToString();
+            string eventSource = CPH.GetSource().ToString();
+            EarningsRecorder.RecordFromTrigger(
+                StreamToolsHost.DataFolder,
+                eventType,
+                eventSource,
+                Argument,
+                DateTimeOffset.UtcNow);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CPH.LogError("[Stream Tools] Earning was not saved: " + ex);
+            return false;
+        }
+    }
 
     public bool CheckPaywall()
     {
