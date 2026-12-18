@@ -274,7 +274,7 @@
         <li><strong>Compile:</strong> Runs <code>dotnet build src/StreamTools.csproj -c Release -o dist</code> targeting <code>net481</code> with C# 7.3 and embedded debug symbols.</li>
         <li><strong>Trim Output:</strong> Removes auxiliary DLLs (such as <code>Newtonsoft.Json.dll</code>, already provided by Streamer.bot) so <code>dist/</code> contains only <code>StreamTools.dll</code>.</li>
         <li><strong>Release Notes:</strong> Generates <code>dist/MODULES.md</code> listing every included module, version, author, and collaborators.</li>
-        <li><strong>GitHub Release:</strong> On pushes to <code>main</code> touching <code>src/**</code>, <code>scripts/**</code>, or <code>CPHInline.cs</code>, <code>.github/workflows/release.yml</code> automatically publishes a tagged release attaching <code>StreamTools.dll</code> and <code>CPHInline.cs</code>.</li>
+        <li><strong>GitHub Release:</strong> On pushes to <code>main</code> touching <code>src/**</code>, <code>scripts/**</code>, <code>.sb</code> files under <code>actions/</code>, or <code>CPHInline.cs</code>, <code>.github/workflows/release.yml</code> automatically publishes a tagged release attaching <code>StreamTools.dll</code>, <code>CPHInline.cs</code>, and all <code>.sb</code> action files under <code>actions/</code>.</li>
       </ol>
 
       <div class="page-nav">

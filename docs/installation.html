@@ -111,6 +111,7 @@
           <ul>
             <li><code>StreamTools.dll</code> — The compiled StreamTool host and all built-in modules.</li>
             <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids, and evaluates action paywalls.</li>
+            <li><code>*.sb</code> action files (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Ready-to-import Streamer.bot action bundles for launching StreamTool and wiring module triggers.</li>
           </ul>
         </li>
 
@@ -167,7 +168,7 @@
             <strong>Raid Incoming</strong> and <strong>Raid Ended</strong> actions required for the Raid Stats module.
           </p>
           <ol>
-            <li>Download <code>actions/raid-incoming_raid-ended.sb</code> from the repository.</li>
+            <li>Download <code>raid-incoming_raid-ended.sb</code> from the latest GitHub Release (or the repository's <code>actions/</code> folder).</li>
             <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
             <li>Drag and drop <code>raid-incoming_raid-ended.sb</code> (or paste its import string) into the Import dialog and click <strong>Import</strong>.</li>
           </ol>
@@ -251,7 +252,7 @@
 
       <h3 id="how-to-import-sb">How to Import a <code>.sb</code> Action File</h3>
       <ol>
-        <li>Download the <code>.sb</code> file from the repository's <code>actions/</code> folder (e.g., <code>actions/auto-shoutout.sb</code>).</li>
+        <li>Download the <code>.sb</code> file from the latest GitHub Release or the repository's <code>actions/</code> folder (e.g., <code>auto-shoutout.sb</code>).</li>
         <li>In Streamer.bot, click the <strong>Import</strong> button in the top toolbar.</li>
         <li>Drag and drop the <code>.sb</code> file (or paste its import string) into the Import dialog.</li>
         <li>Review the actions and triggers listed, then click <strong>Import</strong>.</li>
