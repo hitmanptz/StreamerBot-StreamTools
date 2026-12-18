@@ -157,7 +157,7 @@
       <p>
         <span class="pill">v1.0</span>
         <span class="pill yellow">Author: HitmanptZ</span>
-        <span class="pill red">Requires Action: actions/auto-shoutout.sb</span>
+        <span class="pill red">Requires Action: stream-tools-full.sb / auto-shoutout.sb</span>
       </p>
       <p>
         Manage your list of regular streamers who should receive an automatic shoutout when they chat in your channel—without
@@ -174,9 +174,10 @@
 
       <h3 id="auto-shoutouts-action">Required Streamer.bot Action</h3>
       <p>
-        To trigger shoutouts automatically in chat, import <code>actions/auto-shoutout.sb</code> (originally created by
-        <strong>PeterTTX</strong>) into Streamer.bot. The action reads the exact same
-        <code>Data\PeterTTX_Data\auto_shoutout.json</code> file managed by this module.
+        To trigger shoutouts automatically in chat, import <code>actions/stream-tools-full.sb</code> (the fastest and
+        simplest way to add or update all supported Stream Tools actions at once) or perform a granular import with
+        <code>actions/auto-shoutout.sb</code> (originally created by <strong>PeterTTX</strong>). The action reads the
+        exact same <code>Data\PeterTTX_Data\auto_shoutout.json</code> file managed by this module.
       </p>
 
       <div class="code-block">
@@ -191,7 +192,7 @@
       <p>
         <span class="pill">v1.0</span>
         <span class="pill yellow">Author: HitmanptZ</span>
-        <span class="pill red">Requires Action: actions/raid-incoming_raid-ended.sb</span>
+        <span class="pill red">Requires Action: stream-tools-full.sb / raid-incoming_raid-ended.sb</span>
       </p>
       <p>
         Track your private lifetime raid history inside Streamer.bot. See who has raided you, who you have raided,
@@ -235,16 +236,17 @@
       <h3 id="raid-stats-triggers">Required Streamer.bot Actions</h3>
       <p>
         Raid Stats reads from <code>Data\raid_history.json</code> and requires the <strong>Raid Incoming</strong>
-        and <strong>Raid Ended</strong> actions in Streamer.bot. Import
-        <code>actions/raid-incoming_raid-ended.sb</code> to add both raid actions along with the
-        <strong>Stream Tools</strong> launcher action in one step.
+        and <strong>Raid Ended</strong> actions in Streamer.bot. The fastest and simplest way is to import
+        <code>actions/stream-tools-full.sb</code> to add or update all supported Stream Tools actions in one step;
+        for a granular import without Auto Shoutouts, import <code>actions/raid-incoming_raid-ended.sb</code> instead
+        to add both raid actions along with the <strong>Stream Tools</strong> launcher action.
       </p>
       <div class="callout warning">
         <div class="callout-title">// Existing Stream Tools Action Notice</div>
         <p>
-          <code>actions/raid-incoming_raid-ended.sb</code> also includes the <strong>Stream Tools</strong> action.
-          If you already imported <code>actions/stream-tools.sb</code> earlier, importing
-          <code>raid-incoming_raid-ended.sb</code> will <strong>replace</strong> your existing Stream Tools action.
+          Both <code>actions/stream-tools-full.sb</code> and <code>actions/raid-incoming_raid-ended.sb</code> include
+          the <strong>Stream Tools</strong> action. If you already imported <code>actions/stream-tools.sb</code>
+          earlier, importing either bundle will <strong>update/replace</strong> your existing Stream Tools action.
         </p>
       </div>
       <p>

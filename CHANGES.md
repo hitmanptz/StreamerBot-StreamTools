@@ -1,0 +1,1 @@
+- Added `actions/stream-tools-full.sb` for a single import to add or update all actions supported by Stream Tools at once.
