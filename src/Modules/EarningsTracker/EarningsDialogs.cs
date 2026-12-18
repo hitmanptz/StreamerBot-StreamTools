@@ -403,7 +403,9 @@ namespace StreamTools.Modules.EarningsTracker
                 EarningsPlatform.Kick,
                 EarningsPlatform.YouTube,
                 EarningsPlatform.Streamlabs,
-                EarningsPlatform.StreamElements
+                EarningsPlatform.StreamElements,
+                EarningsPlatform.Kofi,
+                EarningsPlatform.Patreon
             });
             platformCombo.SelectedIndex = 0;
 
@@ -427,7 +429,9 @@ namespace StreamTools.Modules.EarningsTracker
                 EarningsTier.Tier2,
                 EarningsTier.Tier3,
                 EarningsTier.KickSub,
-                EarningsTier.YouTubeMember
+                EarningsTier.YouTubeMember,
+                EarningsTier.KofiSub,
+                EarningsTier.PatreonTier
             });
             tierCombo.Text = EarningsTier.Tier1;
 
@@ -484,9 +488,20 @@ namespace StreamTools.Modules.EarningsTracker
         private void SyncDefaultsForPlatform()
         {
             string platform = Convert.ToString(platformCombo.SelectedItem);
-            if (EarningsPlatform.IsDonationPlatform(platform))
+            if (string.Equals(platform, EarningsPlatform.Streamlabs, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, EarningsPlatform.StreamElements, StringComparison.OrdinalIgnoreCase))
             {
                 kindCombo.SelectedItem = EarningsEventKind.Donation;
+            }
+            else if (string.Equals(platform, EarningsPlatform.Kofi, StringComparison.OrdinalIgnoreCase))
+            {
+                kindCombo.SelectedItem = EarningsEventKind.Donation;
+                tierCombo.Text = EarningsTier.KofiSub;
+            }
+            else if (string.Equals(platform, EarningsPlatform.Patreon, StringComparison.OrdinalIgnoreCase))
+            {
+                kindCombo.SelectedItem = EarningsEventKind.Sub;
+                tierCombo.Text = EarningsTier.PatreonTier;
             }
             else if (string.Equals(platform, EarningsPlatform.Kick, StringComparison.OrdinalIgnoreCase))
             {
@@ -507,10 +522,13 @@ namespace StreamTools.Modules.EarningsTracker
 
         private void UpdateFieldStates()
         {
+            string platform = Convert.ToString(platformCombo.SelectedItem);
             string kind = Convert.ToString(kindCombo.SelectedItem);
             bool isSubKind = kind == EarningsEventKind.Sub || kind == EarningsEventKind.Resub || kind == EarningsEventKind.GiftedSub;
             bool isBitsOrKicks = kind == EarningsEventKind.Bits || kind == EarningsEventKind.Kicks;
-            bool isMoney = kind == EarningsEventKind.Donation || kind == EarningsEventKind.SuperChat || kind == EarningsEventKind.SuperSticker;
+            bool isPricedSub = isSubKind && (string.Equals(platform, EarningsPlatform.Kofi, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, EarningsPlatform.Patreon, StringComparison.OrdinalIgnoreCase));
+            bool isMoney = isPricedSub || kind == EarningsEventKind.Donation || kind == EarningsEventKind.SuperChat || kind == EarningsEventKind.SuperSticker;
 
             tierLabel.Enabled = isSubKind;
             tierCombo.Enabled = isSubKind;
@@ -563,6 +581,12 @@ namespace StreamTools.Modules.EarningsTracker
             {
                 incoming.Tier = EarningsTier.Normalize(platform, tierCombo.Text);
                 incoming.Quantity = (int)quantityUpDown.Value;
+                if (string.Equals(platform, EarningsPlatform.Kofi, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(platform, EarningsPlatform.Patreon, StringComparison.OrdinalIgnoreCase))
+                {
+                    incoming.Amount = amountUpDown.Value;
+                    incoming.Currency = string.IsNullOrWhiteSpace(currencyBox.Text) ? "USD" : currencyBox.Text.Trim().ToUpperInvariant();
+                }
             }
             else if (kind == EarningsEventKind.Bits)
             {

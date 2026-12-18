@@ -14,12 +14,16 @@ namespace StreamTools.Modules.EarningsTracker
         public const string YouTube = "YouTube";
         public const string Streamlabs = "Streamlabs";
         public const string StreamElements = "StreamElements";
+        public const string Kofi = "Ko-fi";
+        public const string Patreon = "Patreon";
         public const string Manual = "Manual";
 
         public static bool IsDonationPlatform(string platform)
         {
             return string.Equals(platform, Streamlabs, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(platform, StreamElements, StringComparison.OrdinalIgnoreCase);
+                string.Equals(platform, StreamElements, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, Kofi, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(platform, Patreon, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsStreamingPlatform(string platform)
@@ -40,6 +44,10 @@ namespace StreamTools.Modules.EarningsTracker
             if (string.Equals(trimmed, YouTube, StringComparison.OrdinalIgnoreCase)) return YouTube;
             if (string.Equals(trimmed, Streamlabs, StringComparison.OrdinalIgnoreCase)) return Streamlabs;
             if (string.Equals(trimmed, StreamElements, StringComparison.OrdinalIgnoreCase)) return StreamElements;
+            if (string.Equals(trimmed, Kofi, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "kofi", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "ko_fi", StringComparison.OrdinalIgnoreCase)) return Kofi;
+            if (string.Equals(trimmed, Patreon, StringComparison.OrdinalIgnoreCase)) return Patreon;
             if (string.Equals(trimmed, Manual, StringComparison.OrdinalIgnoreCase)) return Manual;
             return trimmed;
         }
@@ -65,6 +73,8 @@ namespace StreamTools.Modules.EarningsTracker
         public const string Tier3 = "Tier 3";
         public const string KickSub = "Kick Sub";
         public const string YouTubeMember = "YT Member";
+        public const string KofiSub = "Ko-fi Sub";
+        public const string PatreonTier = "Patreon";
 
         public static string Normalize(string platform, string rawTier)
         {
@@ -106,6 +116,28 @@ namespace StreamTools.Modules.EarningsTracker
                     raw.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
                     return raw;
                 return "YT: " + raw;
+            }
+
+            if (string.Equals(normalizedPlatform, EarningsPlatform.Kofi, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    return KofiSub;
+                if (raw.StartsWith("Ko-fi", StringComparison.OrdinalIgnoreCase) ||
+                    raw.StartsWith("Kofi", StringComparison.OrdinalIgnoreCase))
+                    return raw;
+                int numericTier;
+                if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out numericTier))
+                    return "Ko-fi Tier " + numericTier;
+                return "Ko-fi: " + raw;
+            }
+
+            if (string.Equals(normalizedPlatform, EarningsPlatform.Patreon, StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    return PatreonTier;
+                if (raw.StartsWith("Patreon", StringComparison.OrdinalIgnoreCase))
+                    return raw;
+                return "Patreon: " + raw;
             }
 
             return string.IsNullOrWhiteSpace(raw) ? Tier1 : raw;
@@ -454,11 +486,21 @@ namespace StreamTools.Modules.EarningsTracker
                     {
                         string tier = EarningsTier.Normalize(ev.Platform, ev.Tier);
                         AddInt(SubsByTier, tier, Math.Max(1, ev.Quantity));
+                        if (ev.Amount > 0m)
+                        {
+                            string subCurrency = string.IsNullOrWhiteSpace(ev.Currency) ? "USD" : ev.Currency.Trim().ToUpperInvariant();
+                            AddDecimal(DonationsByCurrency, subCurrency, ev.Amount);
+                        }
                     }
                     else if (string.Equals(ev.Kind, EarningsEventKind.Resub, StringComparison.OrdinalIgnoreCase))
                     {
                         string tier = EarningsTier.Normalize(ev.Platform, ev.Tier);
                         AddInt(ResubsByTier, tier, Math.Max(1, ev.Quantity));
+                        if (ev.Amount > 0m)
+                        {
+                            string resubCurrency = string.IsNullOrWhiteSpace(ev.Currency) ? "USD" : ev.Currency.Trim().ToUpperInvariant();
+                            AddDecimal(DonationsByCurrency, resubCurrency, ev.Amount);
+                        }
                     }
                     else if (string.Equals(ev.Kind, EarningsEventKind.GiftedSub, StringComparison.OrdinalIgnoreCase))
                     {
@@ -860,6 +902,11 @@ namespace StreamTools.Modules.EarningsTracker
             if (normalized.StartsWith("YT", StringComparison.OrdinalIgnoreCase) ||
                 normalized.StartsWith("YouTube", StringComparison.OrdinalIgnoreCase))
                 return YouTubeMemberRate;
+            // Ko-fi subscriptions & Patreon pledges carry their exact paid currency amount in DonationsByCurrency
+            if (normalized.StartsWith("Ko-fi", StringComparison.OrdinalIgnoreCase) ||
+                normalized.StartsWith("Kofi", StringComparison.OrdinalIgnoreCase) ||
+                normalized.StartsWith("Patreon", StringComparison.OrdinalIgnoreCase))
+                return 0m;
             return TwitchTier1Rate;
         }
 

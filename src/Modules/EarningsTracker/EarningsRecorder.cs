@@ -62,6 +62,50 @@ namespace StreamTools.Modules.EarningsTracker
                 return BuildStreamElementsTip(arg, now);
             }
 
+            // Ko-fi triggers
+            if (normalizedType == "kofidonation" ||
+                (normalizedSource == "kofi" && normalizedType.IndexOf("donation", StringComparison.Ordinal) >= 0))
+            {
+                return BuildKofiPayment(arg, now, EarningsEventKind.Donation, "");
+            }
+
+            if (normalizedType == "kofisubscription" || normalizedType == "kofisub" ||
+                (normalizedSource == "kofi" && normalizedType == "subscription"))
+            {
+                return BuildKofiSubscription(arg, now, false);
+            }
+
+            if (normalizedType == "kofiresubscription" || normalizedType == "kofiresub" ||
+                (normalizedSource == "kofi" && normalizedType == "resubscription"))
+            {
+                return BuildKofiSubscription(arg, now, true);
+            }
+
+            if (normalizedType == "kofishoporder" ||
+                (normalizedSource == "kofi" && normalizedType.IndexOf("shop", StringComparison.Ordinal) >= 0))
+            {
+                return BuildKofiPayment(arg, now, EarningsEventKind.Donation, "Shop Order");
+            }
+
+            if (normalizedType == "koficommission" ||
+                (normalizedSource == "kofi" && normalizedType.IndexOf("commission", StringComparison.Ordinal) >= 0))
+            {
+                return BuildKofiPayment(arg, now, EarningsEventKind.Donation, "Commission");
+            }
+
+            // Patreon triggers
+            if (normalizedType == "patreonpledgecreated" ||
+                (normalizedSource == "patreon" && normalizedType.IndexOf("pledgecreated", StringComparison.Ordinal) >= 0))
+            {
+                return BuildPatreonPledge(arg, now, false);
+            }
+
+            if (normalizedType == "patreonpledgeupdated" ||
+                (normalizedSource == "patreon" && normalizedType.IndexOf("pledgeupdated", StringComparison.Ordinal) >= 0))
+            {
+                return BuildPatreonPledge(arg, now, true);
+            }
+
             // Twitch triggers
             if (normalizedType == "twitchsub" || normalizedType == "twitchsubscription")
                 return BuildTwitchSub(arg, now, false);
@@ -125,6 +169,17 @@ namespace StreamTools.Modules.EarningsTracker
 
             if (!string.IsNullOrWhiteSpace(arg("tipAmount")) || !string.IsNullOrWhiteSpace(arg("tipUsername")))
                 return BuildStreamElementsTip(arg, now);
+
+            if (normalizedSource == "kofi")
+            {
+                if (!string.IsNullOrWhiteSpace(arg("tier")))
+                    return BuildKofiSubscription(arg, now, false);
+                if (!string.IsNullOrWhiteSpace(arg("amount")))
+                    return BuildKofiPayment(arg, now, EarningsEventKind.Donation, "");
+            }
+
+            if (normalizedSource == "patreon")
+                return BuildPatreonPledge(arg, now, false);
 
             if (!string.IsNullOrWhiteSpace(arg("kicks.amount")))
                 return BuildKickKicks(arg, now);
@@ -512,6 +567,116 @@ namespace StreamTools.Modules.EarningsTracker
                 Currency = currency,
                 Note = message,
                 DedupKey = BuildDedupKey("streamelements-tip", FirstNonEmpty(arg("tipId"), arg("id"))),
+                At = now,
+                IsAnonymous = isAnon
+            };
+        }
+
+        private static IncomingEarning BuildKofiPayment(Func<string, string> arg, DateTimeOffset now, string kind, string label)
+        {
+            decimal amount = ParseDecimal(arg("amount"));
+            if (amount <= 0m) return null;
+
+            string currency = FirstNonEmpty(arg("currency"), "USD").ToUpperInvariant();
+            string donor = FirstNonEmpty(arg("from"), arg("user"), arg("userName"));
+            string message = Truncate(arg("message"), 120);
+            string note = !string.IsNullOrWhiteSpace(label) && !string.IsNullOrWhiteSpace(message)
+                ? label + " · " + message
+                : FirstNonEmpty(label, message);
+
+            bool isAnon = string.IsNullOrWhiteSpace(donor) ||
+                string.Equals(donor.Trim(), "anonymous", StringComparison.OrdinalIgnoreCase);
+
+            return new IncomingEarning
+            {
+                Platform = EarningsPlatform.Kofi,
+                Kind = kind,
+                DisplayName = isAnon ? "Anonymous" : donor.Trim(),
+                UserLogin = isAnon ? "" : donor.Trim(),
+                Amount = amount,
+                Currency = currency,
+                Note = note,
+                DedupKey = BuildDedupKey("kofi", FirstNonEmpty(arg("messageId"), arg("id"))),
+                At = now,
+                IsAnonymous = isAnon
+            };
+        }
+
+        private static IncomingEarning BuildKofiSubscription(Func<string, string> arg, DateTimeOffset now, bool isResub)
+        {
+            decimal amount = ParseDecimal(arg("amount"));
+            string currency = FirstNonEmpty(arg("currency"), "USD").ToUpperInvariant();
+            string donor = FirstNonEmpty(arg("from"), arg("user"), arg("userName"));
+            string tier = EarningsTier.Normalize(EarningsPlatform.Kofi, FirstNonEmpty(arg("tier"), arg("tierName")));
+            string message = Truncate(arg("message"), 120);
+
+            bool isAnon = string.IsNullOrWhiteSpace(donor) ||
+                string.Equals(donor.Trim(), "anonymous", StringComparison.OrdinalIgnoreCase);
+
+            return new IncomingEarning
+            {
+                Platform = EarningsPlatform.Kofi,
+                Kind = isResub ? EarningsEventKind.Resub : EarningsEventKind.Sub,
+                DisplayName = isAnon ? "Anonymous" : donor.Trim(),
+                UserLogin = isAnon ? "" : donor.Trim(),
+                Tier = tier,
+                Quantity = 1,
+                Amount = amount,
+                Currency = currency,
+                Note = message,
+                DedupKey = BuildDedupKey("kofi-sub", FirstNonEmpty(arg("messageId"), arg("id"))),
+                At = now,
+                IsAnonymous = isAnon
+            };
+        }
+
+        private static IncomingEarning BuildPatreonPledge(Func<string, string> arg, DateTimeOffset now, bool isUpdate)
+        {
+            string donor = FirstNonEmpty(
+                arg("attributes.full_name"),
+                arg("user.attributes.full_name"),
+                arg("user.full_name"),
+                arg("full_name"),
+                arg("user"),
+                arg("userName"));
+
+            long amountCents = ParseLong(FirstNonEmpty(
+                arg("attributes.will_pay_amount_cents"),
+                arg("attributes.currently_entitled_amount_cents"),
+                arg("will_pay_amount_cents"),
+                arg("currently_entitled_amount_cents"),
+                arg("entitledTiers[0].Attributes.amount_cents"),
+                arg("entitledTiers.0.Attributes.amount_cents")));
+
+            decimal amount = amountCents > 0
+                ? amountCents / 100m
+                : ParseDecimal(FirstNonEmpty(arg("amount"), arg("pledgeAmount")));
+
+            string currency = FirstNonEmpty(arg("currency"), arg("attributes.currency"), "USD").ToUpperInvariant();
+            string rawTier = FirstNonEmpty(
+                arg("entitledTiers[0].updatedToTier"),
+                arg("entitledTiers[0].Attributes.title"),
+                arg("entitledTiers.0.updatedToTier"),
+                arg("entitledTiers.0.Attributes.title"),
+                arg("tier"));
+            string tier = EarningsTier.Normalize(EarningsPlatform.Patreon, rawTier);
+
+            bool isAnon = string.IsNullOrWhiteSpace(donor) ||
+                string.Equals(donor.Trim(), "anonymous", StringComparison.OrdinalIgnoreCase);
+
+            return new IncomingEarning
+            {
+                Platform = EarningsPlatform.Patreon,
+                Kind = isUpdate ? EarningsEventKind.Resub : EarningsEventKind.Sub,
+                UserId = FirstNonEmpty(arg("user.id"), arg("userId")),
+                DisplayName = isAnon ? "Anonymous" : donor.Trim(),
+                UserLogin = isAnon ? "" : donor.Trim(),
+                Tier = tier,
+                Quantity = 1,
+                Amount = amount,
+                Currency = currency,
+                Note = isUpdate ? "Patreon pledge updated" : "Patreon pledge",
+                DedupKey = BuildDedupKey("patreon", FirstNonEmpty(arg("eventId"), arg("id"))),
                 At = now,
                 IsAnonymous = isAnon
             };

@@ -174,6 +174,8 @@ namespace StreamTools.Modules.EarningsTracker
                 EarningsPlatform.YouTube,
                 EarningsPlatform.Streamlabs,
                 EarningsPlatform.StreamElements,
+                EarningsPlatform.Kofi,
+                EarningsPlatform.Patreon,
                 PlatformFilterUnmatched
             });
             platformFilterCombo.SelectedIndex = 0;
@@ -196,7 +198,7 @@ namespace StreamTools.Modules.EarningsTracker
 
             layout.Controls.Add(new Label
             {
-                Text = "Monthly viewer support ledger across Twitch, Kick, YouTube, Streamlabs & StreamElements. Previous months are never deleted. Double-click a viewer for full event breakdown.",
+                Text = "Monthly viewer support ledger across Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi & Patreon. Previous months are never deleted. Double-click a viewer for full event breakdown.",
                 AutoSize = true,
                 Margin = new Padding(0, 0, 0, 8)
             }, 0, 0);
@@ -710,7 +712,7 @@ namespace StreamTools.Modules.EarningsTracker
             if (currentData.Entries.Count == 0)
             {
                 overviewStatus.ForeColor = SystemColors.ControlText;
-                overviewStatus.Text = "No earnings recorded yet. Wire your Twitch, Kick, YouTube, Streamlabs, or StreamElements triggers to CPHInline.RecordEarning() or click Add Manual Entry.";
+                overviewStatus.Text = "No earnings recorded yet. Wire your Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, or Patreon triggers to CPHInline.RecordEarning() or click Add Manual Entry.";
             }
             else if (visibleEntries.Count == 0)
             {
