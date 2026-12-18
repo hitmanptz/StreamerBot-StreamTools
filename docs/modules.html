@@ -51,9 +51,10 @@
         <div class="nav-group">
           <div class="nav-group-title">Modules</div>
           <ul class="nav-list">
-            <li><a class="nav-link active" href="modules.html">Included Modules <span class="nav-badge">3</span></a></li>
+            <li><a class="nav-link active" href="modules.html">Included Modules <span class="nav-badge">4</span></a></li>
             <li><a class="nav-link" href="modules.html#action-paywall">Action Paywall</a></li>
             <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#earnings-tracker">Earnings Tracker</a></li>
             <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
           </ul>
         </div>
@@ -186,6 +187,199 @@
           <button class="copy-btn" type="button">Copy</button>
         </div>
         <pre><code>["12345678", "87654321", "44556677"]</code></pre>
+      </div>
+
+      <h2 id="earnings-tracker">Earnings Tracker</h2>
+      <p>
+        <span class="pill">v1.0</span>
+        <span class="pill yellow">Author: HitmanptZ</span>
+        <span class="pill yellow">Requires Sub-Action: RecordEarning</span>
+      </p>
+      <p>
+        Keep a private monthly ledger of viewer support across <strong>Twitch</strong>, <strong>Kick</strong>,
+        <strong>YouTube</strong>, <strong>Streamlabs</strong>, <strong>StreamElements</strong>, <strong>Ko-fi</strong>,
+        and <strong>Patreon</strong>. Previous months are never deleted—switch anytime between
+        <code>Current Month</code>, any archived month (<code>&lt;Month&gt; of &lt;Year&gt;</code>, e.g.
+        <code>November of 2026</code>), or <code>All Time</code>.
+      </p>
+
+      <h3 id="earnings-tracker-features">Capabilities</h3>
+      <ul>
+        <li><strong>Monthly History Without Deletion:</strong> Every event is bucketed into its local calendar month and stored permanently in <code>Data\earnings_tracker.json</code> (with atomic writes and <code>.bak</code> backups).</li>
+        <li><strong>One Entry Per Viewer Per Month:</strong> A viewer who subscribes, later cheers 1,000 bits, gifts a 3-month Tier 2 sub, and supports on another platform updates a single monthly row rather than creating duplicates. The row records both <code>Created In</code> (where the entry originated) and <code>Platforms</code> (every source contributed on, e.g. <code>Twitch + Kick + Streamlabs</code>).</li>
+        <li><strong>Tier &amp; Multi-Month Tracking:</strong> Tracks self subs/resubs and gifted subs broken down by tier (<code>Prime</code>, <code>Tier 1</code>, <code>Tier 2</code>, <code>Tier 3</code>, <code>Kick Sub</code>, YouTube membership levels, Ko-fi tiers, and Patreon tiers). Multi-month gifts (3, 6, or 12 months) count as multiple subs, and individual Twitch gift sub events marked <code>fromGiftBomb</code> are automatically skipped to prevent double-counting.</li>
+        <li><strong>Independent Donation Matching &amp; Manual Merge:</strong> Streamlabs, StreamElements, Ko-fi, and Patreon transactions automatically match existing viewers in the same month by username or saved alias. Unmatched donors stay independent (filterable under <code>Unmatched Donations</code>) and can be merged manually into any viewer via <strong>Merge Viewer...</strong> with an option to remember the alias for future months.</li>
+        <li><strong>Full Audit Trail, Manual Entries &amp; CSV Export:</strong> Double-click any row (or click <strong>View Details</strong>) to inspect every individual event in that month or delete a stray test entry with automatic recalculation. Use <strong>Add Manual Entry...</strong> to backfill offline support or <strong>Export CSV</strong> to export the active view.</li>
+      </ul>
+
+      <h3 id="earnings-tracker-columns">Displayed Columns</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>Viewer</code></td>
+              <td>Primary display name of the viewer or donor.</td>
+            </tr>
+            <tr>
+              <td><code>Created In</code></td>
+              <td>The platform or integration where this viewer's monthly entry was first created.</td>
+            </tr>
+            <tr>
+              <td><code>Platforms</code></td>
+              <td>All platforms and donation sources this viewer contributed through during the selected period (e.g. <code>Twitch + Streamlabs</code>).</td>
+            </tr>
+            <tr>
+              <td><code>Subs / Resubs</code></td>
+              <td>Self-subscriptions and renewals with tier breakdown (e.g. <code>2 (Prime, Tier 2)</code>).</td>
+            </tr>
+            <tr>
+              <td><code>Gifted Subs</code></td>
+              <td>Total gifted sub-months with tier breakdown (e.g. <code>8 (Tier 1 x5, Tier 2 x3)</code>).</td>
+            </tr>
+            <tr>
+              <td><code>Bits</code> / <code>Kicks</code></td>
+              <td>Cumulative Twitch Bits cheered and Kick virtual currency (Kicks) gifted.</td>
+            </tr>
+            <tr>
+              <td><code>Donations</code></td>
+              <td>Totals from Streamlabs, StreamElements, Ko-fi, and Patreon grouped by original ISO currency (e.g. <code>$25.00 USD, €10.00 EUR</code>).</td>
+            </tr>
+            <tr>
+              <td><code>Super Chats</code></td>
+              <td>Totals from YouTube Super Chats and Super Stickers grouped by original ISO currency.</td>
+            </tr>
+            <tr>
+              <td><code>Last Activity</code></td>
+              <td>Local timestamp of the viewer's most recent recorded event in the selected period.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="earnings-tracker-triggers">Supported Streamer.bot Triggers</h3>
+      <p>
+        Create one Streamer.bot action (for example, <strong>Record Earning</strong>) containing
+        <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong> (targeting your
+        <strong>Stream Tools</strong> action) and attach any of the triggers below. <code>RecordEarning()</code>
+        automatically detects the platform and event type using <code>CPH.GetEventType()</code> and
+        <code>CPH.GetSource()</code>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Platform / Integration</th>
+              <th>Triggers to Enable</th>
+              <th>Notes / Triggers to Skip</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Twitch</strong></td>
+              <td>
+                <code>Subscriptions → Subscription</code><br>
+                <code>Subscriptions → Resubscription</code><br>
+                <code>Subscriptions → Gift Subscription</code><br>
+                <code>Subscriptions → Gift Bomb</code><br>
+                <code>Chat → Cheer</code>
+              </td>
+              <td>
+                Skip <em>Gift Paid Upgrade</em>, <em>Prime Paid Upgrade</em>, <em>Pay It Forward</em>, and <em>Sub Counter Rollover</em>.
+                Individual <code>Gift Subscription</code> events from a <code>Gift Bomb</code> are skipped automatically via <code>fromGiftBomb</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Kick</strong></td>
+              <td>
+                <code>Subscriptions → Subscription</code><br>
+                <code>Subscriptions → Resubscription</code><br>
+                <code>Subscriptions → Gift Subscription</code><br>
+                <code>Subscriptions → Mass Gift Subscription</code><br>
+                <code>Kicks → Gifted</code>
+              </td>
+              <td>
+                Set <strong>Min = <code>2</code></strong> (leave Max blank) on <code>Mass Gift Subscription</code> so single gifts only match <code>Gift Subscription</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>YouTube</strong></td>
+              <td>
+                <code>Membership → New Sponsor</code><br>
+                <code>Membership → Member Milestone</code><br>
+                <code>Membership → Membership Gift</code><br>
+                <code>Chat → Super Chat</code><br>
+                <code>Chat → Super Sticker</code>
+              </td>
+              <td>
+                Skip <em>Gift Membership Received</em> to avoid double-counting packs already recorded by <code>Membership Gift</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Streamlabs</strong></td>
+              <td><code>Integrations → Streamlabs → Donation</code></td>
+              <td>Matches existing viewers by username (case-insensitive) or stays under <code>Unmatched Donations</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>StreamElements</strong></td>
+              <td><code>Integrations → StreamElements → Tip</code></td>
+              <td>Matches existing viewers by username (case-insensitive) or stays under <code>Unmatched Donations</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Ko-fi</strong></td>
+              <td>
+                <code>Integrations → Ko-fi → Donation</code><br>
+                <code>Integrations → Ko-fi → Subscription</code><br>
+                <code>Integrations → Ko-fi → Resubscription</code><br>
+                <code>Integrations → Ko-fi → Shop Order</code> <em>(optional)</em><br>
+                <code>Integrations → Ko-fi → Commission</code> <em>(optional)</em>
+              </td>
+              <td>Subscriptions and resubscriptions record both their Ko-fi tier and paid amount.</td>
+            </tr>
+            <tr>
+              <td><strong>Patreon</strong></td>
+              <td>
+                <code>Integrations → Patreon → Pledge Created</code><br>
+                <code>Integrations → Patreon → Pledge Updated</code> <em>(optional)</em>
+              </td>
+              <td>Skip <em>Pledge Deleted</em>, <em>Follow Created</em>, and <em>Follow Deleted</em>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>JSON // earnings_tracker.json Format</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>{
+  "version": 1,
+  "settings": {
+    "ignoreTestEvents": true,
+    "ignoreTwitchGiftSubFromGiftBomb": true,
+    "viewerAliases": {
+      "pedro_dono": "PedroTV"
+    }
+  },
+  "entries": [
+    {
+      "monthKey": "2026-12",
+      "displayName": "PedroTV",
+      "createdPlatform": "Twitch",
+      "platforms": ["Twitch", "Streamlabs"],
+      "subsByTier": { "Tier 1": 1 },
+      "giftedSubsByTier": { "Tier 2": 3 },
+      "bits": 1000,
+      "donationsByCurrency": { "USD": 15.50 }
+    }
+  ]
+}</code></pre>
       </div>
 
       <h2 id="raid-stats">Raid Stats</h2>

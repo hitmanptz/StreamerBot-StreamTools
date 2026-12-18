@@ -130,7 +130,7 @@
       title: "Included Modules Overview",
       page: "modules.html",
       section: "Modules",
-      keywords: "action paywall auto shoutouts raid stats about tab data files json"
+      keywords: "action paywall auto shoutouts earnings tracker raid stats about tab data files json"
     },
     {
       title: "Action Paywall Module",
@@ -143,6 +143,18 @@
       page: "modules.html#auto-shoutouts",
       section: "Modules",
       keywords: "auto_shoutout.json peterttx twitch username lookup regulars action"
+    },
+    {
+      title: "Earnings Tracker Module",
+      page: "modules.html#earnings-tracker",
+      section: "Modules",
+      keywords: "earnings_tracker.json recordearning monthly subs resubs gifted bits kicks donations super chat sticker streamlabs streamelements ko-fi kofi patreon twitch kick youtube merge alias csv"
+    },
+    {
+      title: "Wiring Earnings Tracker",
+      page: "installation.html#wiring-earnings-tracker",
+      section: "Installation",
+      keywords: "recordearning triggers twitch kick youtube streamlabs streamelements ko-fi patreon earnings_tracker.json"
     },
     {
       title: "Raid Stats Module",

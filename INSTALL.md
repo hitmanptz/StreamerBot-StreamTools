@@ -6,4 +6,6 @@
 
 > **Action Paywall:** Add **Core → C# → Execute C# Method** (targeting **Stream Tools → `CheckPaywall`**) as the first sub-action of any action you want gated.
 >
+> **Earnings Tracker:** Create an action with **Core → C# → Execute C# Method** (targeting **Stream Tools → `RecordEarning`**) and attach your Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, or Patreon monetization triggers.
+>
 > For full setup instructions, granular action imports, and troubleshooting, see the [Installation Guide](https://hitmanptz.github.io/StreamerBot-StreamTools/installation.html).

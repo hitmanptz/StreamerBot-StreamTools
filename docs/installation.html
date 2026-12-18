@@ -51,9 +51,10 @@
         <div class="nav-group">
           <div class="nav-group-title">Modules</div>
           <ul class="nav-list">
-            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">3</span></a></li>
+            <li><a class="nav-link" href="modules.html">Included Modules <span class="nav-badge">4</span></a></li>
             <li><a class="nav-link" href="modules.html#action-paywall">Action Paywall</a></li>
             <li><a class="nav-link" href="modules.html#auto-shoutouts">Auto Shoutouts</a></li>
+            <li><a class="nav-link" href="modules.html#earnings-tracker">Earnings Tracker</a></li>
             <li><a class="nav-link" href="modules.html#raid-stats">Raid Stats</a></li>
           </ul>
         </div>
@@ -110,7 +111,7 @@
           </p>
           <ul>
             <li><code>StreamTools.dll</code> — The compiled StreamTool host and all built-in modules.</li>
-            <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids, and evaluates action paywalls.</li>
+            <li><code>CPHInline.cs</code> — The Streamer.bot C# bridge script that launches the window, records raids and earnings, and evaluates action paywalls.</li>
             <li><code>stream-tools-full.sb</code> <span class="pill green">Recommended</span> — All-in-one Streamer.bot action bundle that adds or updates every action supported by Stream Tools in a single import.</li>
             <li>Granular <code>.sb</code> action files (<code>raid-incoming_raid-ended.sb</code>, <code>stream-tools.sb</code>, <code>auto-shoutout.sb</code>) — Optional individual imports if you only want specific actions.</li>
           </ul>
@@ -240,6 +241,15 @@
               </td>
             </tr>
             <tr>
+              <td><strong>Earnings Tracker</strong></td>
+              <td><span class="pill yellow">Wire Sub-Action</span></td>
+              <td>
+                Create an action with <strong>Core → C# → Execute C# Method</strong> (targeting
+                <strong>Stream Tools → <code>RecordEarning</code></strong>) and attach your Twitch, Kick, YouTube,
+                Streamlabs, StreamElements, Ko-fi, or Patreon monetization triggers.
+              </td>
+            </tr>
+            <tr>
               <td><strong>Raid Stats</strong></td>
               <td><span class="pill red">Import .sb Action</span></td>
               <td>
@@ -292,6 +302,27 @@
         Streamer.bot and have <strong>Skip Reward Request Queue</strong> turned <strong>OFF</strong>.
       </p>
 
+      <h3 id="wiring-earnings-tracker">Wiring Earnings Tracker</h3>
+      <p>
+        <code>CPHInline.cs</code> exposes a single universal entry method that automatically identifies the platform
+        and event type from Streamer.bot's active trigger context and saves it into <code>Data\earnings_tracker.json</code>:
+      </p>
+      <div class="code-block">
+        <div class="code-header">
+          <span>C# // CPHInline.cs Entry Method</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>public bool RecordEarning()</code></pre>
+      </div>
+      <p>
+        Create one action (e.g., <strong>Record Earning</strong>), add
+        <strong>Core → C# → Execute C# Method → <code>RecordEarning</code></strong> (targeting your
+        <strong>Stream Tools</strong> action), and attach the monetization triggers you want tracked across
+        Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, and Patreon. See the
+        <a href="modules.html#earnings-tracker-triggers">Supported Streamer.bot Triggers</a> table for the exact
+        list of triggers to enable and skip.
+      </p>
+
       <h3 id="wiring-raid-stats">Raid Stats Actions &amp; Manual Wiring</h3>
       <p>
         The fastest way to set up Raid Stats (along with all other supported Stream Tools actions) is to import
@@ -331,6 +362,8 @@ public bool RecordOutgoingRaid() =&gt; RecordRaid("outgoing");</code></pre>
         <pre><code>&lt;Streamer.bot Folder&gt;\Data\
 ├── action_paywall.json
 ├── action_paywall.json.bak
+├── earnings_tracker.json
+├── earnings_tracker.json.bak
 ├── raid_history.json
 └── PeterTTX_Data\
     ├── auto_shoutout.json
