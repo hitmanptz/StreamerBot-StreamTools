@@ -12,7 +12,7 @@ StreamTool opens a clean, tabbed interface directly from Streamer.bot and curren
 
 - **Action Paywall** – Configure Twitch subscriber tier and Channel Point paywall rules for any Streamer.bot action, with existing action discovery, group filtering, read-only wiring status checks, role bypasses, and customizable denial messages.
 - **Auto Shoutouts** – Manage your list of regular streamers for automatic shoutouts with Twitch username lookup and instant saving.
-- **Earnings Tracker** – Keep a private monthly log of subscriptions, resubs, gifted subs (with tier breakdowns and multi-month counts), bits, Kick Kicks, YouTube Super Chats/Stickers, Streamlabs/StreamElements donations, Ko-fi, and Patreon—never deleting past months (`Current Month` and `<Month> of <Year>` filters), unifying cross-platform viewers & donations into one monthly entry per viewer, with manual merging, persistent aliases, CSV export, and optional configurable earnings estimates.
+- **Earnings Tracker** – Keep a private monthly log of subscriptions, resubs, gifted subs (with tier breakdowns and multi-month counts), bits, Kick Kicks, YouTube Super Chats/Stickers, Streamlabs/StreamElements donations, Ko-fi, and Patreon—never deleting past months (`Current Month` and `<Month> of <Year>` filters), unifying cross-platform viewers & donations into one monthly entry per viewer, with manual merging, persistent aliases, and CSV export.
 - **Raid Stats** – Keep a private lifetime log of incoming and outgoing raids, including raids sent/received, total viewers sent/received, timestamps, search, and column sorting.
 - **About** – View loaded modules, versions, and author credits directly inside the tool window.
 
