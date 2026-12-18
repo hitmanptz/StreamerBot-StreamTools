@@ -130,7 +130,13 @@
       title: "Included Modules Overview",
       page: "modules.html",
       section: "Modules",
-      keywords: "auto shoutouts raid stats about tab data files json"
+      keywords: "action paywall auto shoutouts raid stats about tab data files json"
+    },
+    {
+      title: "Action Paywall Module",
+      page: "modules.html#action-paywall",
+      section: "Modules",
+      keywords: "action_paywall.json paywall soundboard tiers subscriber channel points refund checkpaywall bypass messages wired"
     },
     {
       title: "Auto Shoutouts Module",
@@ -148,7 +154,7 @@
       title: "Project Structure & Architecture",
       page: "architecture.html",
       section: "Architecture",
-      keywords: "core streamtoolshost streamtoolswindow itoolmodule toolcontext tooluser modulemanifest cphinline"
+      keywords: "core streamtoolshost streamtoolswindow itoolmodule toolcontext tooluser toolaction modulemanifest cphinline"
     },
     {
       title: "Build & Release Pipeline",

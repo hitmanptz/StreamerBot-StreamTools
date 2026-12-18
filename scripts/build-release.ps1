@@ -47,6 +47,37 @@ if ($LASTEXITCODE -ne 0) {
 # Keep only StreamTools.dll in dist/ (Newtonsoft.Json is already provided by Streamer.bot)
 Get-ChildItem -Path $OutDir -Exclude "StreamTools.dll" | Remove-Item -Force
 
-# 3. Write module manifest summary for GitHub Release notes
-$manifestSummary -join "`n" | Set-Content (Join-Path $OutDir "MODULES.md") -Encoding UTF8
+# 3. Write module manifest summary and GitHub Release notes
+$modulesList = $manifestSummary -join "`n"
+$modulesList | Set-Content (Join-Path $OutDir "MODULES.md") -Encoding UTF8
+
+$releaseSections = @(
+    "## Included Modules`n`n$modulesList"
+)
+
+if (Test-Path "INSTALL.md") {
+    $installRaw = Get-Content -Path "INSTALL.md" -Raw -Encoding UTF8
+    if (-not [string]::IsNullOrWhiteSpace($installRaw)) {
+        $installText = ($installRaw -replace "`r`n", "`n").Trim()
+        if ($installText -match '^#{1,2}\s+Install(ation)?\b') {
+            $releaseSections += $installText
+        } else {
+            $releaseSections += "## Install`n`n$installText"
+        }
+    }
+}
+
+if (Test-Path "CHANGES.md") {
+    $changesRaw = Get-Content -Path "CHANGES.md" -Raw -Encoding UTF8
+    if (-not [string]::IsNullOrWhiteSpace($changesRaw)) {
+        $changesText = ($changesRaw -replace "`r`n", "`n").Trim()
+        if ($changesText -match '^#{1,2}\s+Changes\b') {
+            $releaseSections += $changesText
+        } else {
+            $releaseSections += "## Changes`n`n$changesText"
+        }
+    }
+}
+
+$releaseSections -join "`n`n" | Set-Content (Join-Path $OutDir "RELEASE_NOTES.md") -Encoding UTF8
 Write-Host "Built $OutDir/StreamTools.dll with $($moduleDirs.Count) modules."

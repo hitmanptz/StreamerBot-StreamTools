@@ -12,8 +12,8 @@ namespace StreamTools.Core
             Text = "Stream Tools";
             Font = new Font("Segoe UI", 10F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(980, 520);
-            MinimumSize = new Size(540, 400);
+            ClientSize = new Size(1060, 620);
+            MinimumSize = new Size(640, 440);
             StartPosition = FormStartPosition.CenterScreen;
 
             var moduleList = modules.ToList();
