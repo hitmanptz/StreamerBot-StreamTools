@@ -73,6 +73,7 @@
           <ul class="nav-list">
             <li><a class="nav-link active" href="development.html">Create a Module</a></li>
             <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#theme-engine">Theme Engine</a></li>
             <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
           </ul>
         </div>
@@ -100,7 +101,7 @@
           <li><strong>Streamer.bot 1.0+:</strong> All submitted code must compile and run cleanly inside Streamer.bot 1.0+.</li>
           <li><strong>.NET Framework 4.8.1 (<code>net481</code>) &amp; C# 7.3:</strong> Do <em>not</em> introduce .NET 5+ / .NET Core APIs or C# 8.0+ syntax (no file-scoped namespaces, nullable reference types, <code>switch</code> expressions, or <code>using</code> declarations).</li>
           <li><strong>No Direct <code>CPH</code> Calls in Modules:</strong> Modules in <code>src/Modules/</code> compile into a standalone DLL and cannot reference <code>CPH</code> directly. Use <code>ToolContext</code> or expose clean static helpers invoked from <code>CPHInline.cs</code>.</li>
-          <li><strong>Thread Safety &amp; STA WinForms:</strong> Views run on a dedicated STA WinForms thread. Keep disk I/O thread-safe (use locks and atomic writes) and marshal UI updates safely after background tasks (check <code>IsDisposed</code>).</li>
+          <li><strong>Thread Safety &amp; STA WPF:</strong> Views run on a dedicated STA WPF dispatcher thread so StreamTool never blocks Streamer.bot's UI. Keep disk I/O thread-safe (use locks and atomic writes), check <code>!Dispatcher.HasShutdownStarted</code> after background tasks, guard first-load logic inside <code>Loaded</code> (WPF fires <code>Loaded</code> each time you switch sidebar pages), and never instantiate <code>new System.Windows.Application()</code>.</li>
         </ul>
       </div>
 
@@ -118,7 +119,7 @@
     └── YourModuleName/
         ├── manifest.json            # Required! Validated by CI &amp; embedded into DLL
         ├── YourModuleNameModule.cs  # Implements StreamTools.Core.IToolModule
-        ├── YourModuleNameView.cs    # WinForms UserControl rendered in the tab
+        ├── YourModuleNameView.cs    # WPF UserControl rendered in the sidebar view
         └── YourModuleNameStore.cs   # Optional thread-safe JSON storage helper</code></pre>
       </div>
 
@@ -136,12 +137,14 @@
         </div>
         <pre><code>{
   "name": "Your Module Name",
-  "version": "1.0",
+  "version": "2.0",
   "author": "YourGitHubOrTwitchUsername",
   "collaborators": [
     "Collaborator A",
     "Collaborator B"
-  ]
+  ],
+  "description": "Optional short subtitle displayed in the module header.",
+  "icon": "\uE74C"
 }</code></pre>
       </div>
 
@@ -158,12 +161,12 @@
             <tr>
               <td><code>name</code></td>
               <td><span class="pill red">Yes</span></td>
-              <td>Display name of the module (used in tab title, About tab, and release notes).</td>
+              <td>Display name of the module (used in the sidebar, About page, and release notes).</td>
             </tr>
             <tr>
               <td><code>version</code></td>
               <td><span class="pill red">Yes</span></td>
-              <td>Module version string (e.g., <code>"1.0"</code>).</td>
+              <td>Module version string (e.g., <code>"2.0"</code>).</td>
             </tr>
             <tr>
               <td><code>author</code></td>
@@ -175,6 +178,16 @@
               <td><span class="pill">Optional</span></td>
               <td>Array of contributor names (use <code>[]</code> if none).</td>
             </tr>
+            <tr>
+              <td><code>description</code></td>
+              <td><span class="pill">Optional</span></td>
+              <td>Short description shown beneath the module title in the header bar.</td>
+            </tr>
+            <tr>
+              <td><code>icon</code></td>
+              <td><span class="pill">Optional</span></td>
+              <td>Segoe MDL2 Assets glyph (e.g., <code>"\uE74C"</code>) rendered in the navigation sidebar and page header.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -182,7 +195,7 @@
       <h2 id="implement-itoolmodule">Implementing <code>IToolModule</code></h2>
       <p>
         Implement <code>StreamTools.Core.IToolModule</code> in your module entry class.
-        <code>StreamToolsHost</code> automatically discovers and registers it at runtime:
+        <code>StreamToolsHost</code> automatically discovers and registers its sidebar navigation entry at runtime:
       </p>
 
       <div class="code-block">
@@ -190,7 +203,7 @@
           <span>C# 7.3 // src/Modules/YourModuleName/YourModuleNameModule.cs</span>
           <button class="copy-btn" type="button">Copy</button>
         </div>
-        <pre><code>using System.Windows.Forms;
+        <pre><code>using System.Windows;
 using StreamTools.Core;
 
 namespace StreamTools.Modules.YourModuleName
@@ -199,7 +212,7 @@ namespace StreamTools.Modules.YourModuleName
     {
         public ModuleManifest Manifest { get; } = ModuleManifest.LoadFor(typeof(YourModuleNameModule));
         public string Title =&gt; Manifest.Name ?? "Your Module Name";
-        public Control CreateView(ToolContext context) =&gt; new YourModuleNameView(context);
+        public FrameworkElement CreateView(ToolContext context) =&gt; new YourModuleNameView(context);
     }
 }</code></pre>
       </div>
@@ -213,11 +226,13 @@ namespace StreamTools.Modules.YourModuleName
         </p>
       </div>
 
-      <h3 id="building-the-view">Building the WinForms View</h3>
+      <h3 id="building-the-view">Building the WPF View</h3>
       <p>
-        Create a <code>UserControl</code> that receives <code>ToolContext</code>. Use <code>context.DataFolder</code>
-        for reading/writing JSON files, <code>context.FindByLogin</code> / <code>context.FindById</code> for Twitch lookups,
-        and <code>context.LogError</code> for error reporting back to Streamer.bot's log:
+        Create a WPF <code>UserControl</code> that receives <code>ToolContext</code>. Standard controls
+        (<code>Button</code>, <code>TextBox</code>, <code>ComboBox</code>, <code>CheckBox</code>, <code>TabControl</code>,
+        <code>DataGrid</code>, <code>ListBox</code>, <code>DatePicker</code>, and <code>ScrollBar</code>) are themed
+        automatically by <code>ThemeEngine</code>. Use <code>UiFactory</code> helpers for consistent Streamer.bot-style
+        cards, buttons, grids, and status indicators:
       </p>
 
       <div class="code-block">
@@ -225,31 +240,138 @@ namespace StreamTools.Modules.YourModuleName
           <span>C# 7.3 // src/Modules/YourModuleName/YourModuleNameView.cs</span>
           <button class="copy-btn" type="button">Copy</button>
         </div>
-        <pre><code>using System.Drawing;
-using System.Windows.Forms;
+        <pre><code>using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
 using StreamTools.Core;
+using StreamTools.Core.Theming;
 
 namespace StreamTools.Modules.YourModuleName
 {
     public sealed class YourModuleNameView : UserControl
     {
         private readonly ToolContext context;
+        private readonly TextBlock status = UiFactory.StatusText("Ready.");
+        private bool initialized;
 
         public YourModuleNameView(ToolContext context)
         {
             this.context = context;
 
-            var label = new Label
-            {
-                Text = "Data folder: " + context.DataFolder,
-                AutoSize = true,
-                Location = new Point(0, 0)
-            };
+            var root = new StackPanel();
+            root.Children.Add(UiFactory.Subtitle("Your module description.", new Thickness(0, 0, 0, 12)));
 
-            Controls.Add(label);
+            var cardBody = new StackPanel();
+            cardBody.Children.Add(UiFactory.SectionTitle("Configuration", new Thickness(0, 0, 0, 8)));
+            cardBody.Children.Add(UiFactory.MutedText("Data folder: " + context.DataFolder, new Thickness(0, 0, 0, 10)));
+
+            var saveBtn = UiFactory.PrimaryButton("Save");
+            saveBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            saveBtn.Click += (s, e) =&gt; UiFactory.SetStatus(status, "Saved!", StatusTone.Success);
+            cardBody.Children.Add(saveBtn);
+
+            root.Children.Add(UiFactory.Card(cardBody, new Thickness(14), new Thickness(0, 0, 0, 10)));
+            root.Children.Add(status);
+            Content = root;
+
+            // Guard Loaded because WPF raises it every time the user returns to this sidebar page
+            Loaded += async (s, e) =&gt;
+            {
+                if (initialized) return;
+                initialized = true;
+                await Task.CompletedTask;
+            };
         }
     }
 }</code></pre>
+      </div>
+
+      <h2 id="theme-engine">Using the Theme Engine &amp; UI Helpers</h2>
+      <p>
+        StreamTool v2.0 ships a built-in Fluent WPF theme engine under <code>StreamTools.Core.Theming</code> modeled
+        after Streamer.bot 1.0+ (neutral Dark, Light, and <strong>Auto (Streamer.bot)</strong> live theme &amp; accent
+        matching). Every resource uses dynamic lookup so switching themes updates all open windows and dialogs
+        immediately without reopening.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Helper / Type</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>UiFactory</code></td>
+              <td>
+                Builds consistent themed elements: <code>Card(...)</code>, <code>KpiCard(...)</code>,
+                <code>Badge(...)</code>, <code>PrimaryButton(...)</code>, <code>SecondaryButton(...)</code>,
+                <code>DangerButton(...)</code>, <code>SubtleButton(...)</code>, <code>CreateDataGrid()</code>,
+                <code>TextColumn(...)</code>, <code>SectionTitle(...)</code>, <code>FieldLabel(...)</code>,
+                <code>MutedText(...)</code>, and <code>StatusText(...)</code> / <code>SetStatus(...)</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>ThemeKeys</code></td>
+              <td>
+                Compile-time resource keys for all brushes and styles (e.g., <code>ThemeKeys.CardBackgroundBrush</code>,
+                <code>ThemeKeys.TextPrimaryBrush</code>, <code>ThemeKeys.AccentBrush</code>, <code>ThemeKeys.SuccessBrush</code>).
+                Bind via <code>element.SetResourceReference(Border.BackgroundProperty, ThemeKeys.CardBackgroundBrush)</code>
+                instead of hardcoding hex colors.
+              </td>
+            </tr>
+            <tr>
+              <td><code>ThemedWindow</code></td>
+              <td>
+                Base WPF <code>Window</code> class for custom modal dialogs. Automatically attaches
+                <code>ThemeEngine.Instance</code>, applies Windows 10/11 DWM title bar theming, and live-updates on theme changes.
+              </td>
+            </tr>
+            <tr>
+              <td><code>ThemedDialogs</code></td>
+              <td>
+                Theme-matched Fluent dialogs replacing legacy Win32 <code>MessageBox</code> popups:
+                <code>ThemedDialogs.ShowConfirm(...)</code>, <code>ShowInfo(...)</code>, and <code>ShowError(...)</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>NumericStepper</code></td>
+              <td>
+                Reusable Fluent numeric input with <code>−</code> / <code>+</code> buttons, integer or decimal precision,
+                min/max clamping, and keyboard arrow-key support.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="custom-themes">Registering a Custom Theme (<code>IThemeProvider</code>)</h3>
+      <p>
+        Modules or external C# scripts can register custom themes using <code>IThemeProvider</code> (or
+        <code>CustomThemeProvider</code>) and <code>StreamToolsHost.Theme.RegisterTheme(...)</code>. Registered themes
+        appear automatically in the sidebar <strong>Appearance</strong> selector:
+      </p>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span>C# 7.3 // Registering a Custom Theme Provider</span>
+          <button class="copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>using StreamTools.Core;
+using StreamTools.Core.Theming;
+
+var palette = BuiltInThemes.StreamerBotDark.Palette.Clone();
+palette.ApplyAccent(ThemePalette.Parse("#9146FF"), isDark: true);
+
+var twitchDark = new CustomThemeProvider(
+    id: "twitch-dark",
+    displayName: "Twitch Purple Dark",
+    isDark: true,
+    palette: palette);
+
+StreamToolsHost.Theme.RegisterTheme(twitchDark);</code></pre>
       </div>
 
       <h3 id="bundling-actions">Bundling Streamer.bot Actions (If Needed)</h3>
@@ -288,8 +410,8 @@ namespace StreamTools.Modules.YourModuleName
       <p>
         Copy the resulting <code>dist/StreamTools.dll</code> into your Streamer.bot <code>dlls</code> folder
         (if the <code>dlls</code> folder does not exist yet, create it), ensure it is listed under
-        <strong>Settings → C# Compile Settings → Common References</strong>, and verify that your tab appears,
-        functions cleanly, and shows your credits in the <strong>About</strong> tab.
+        <strong>Settings → C# Compile Settings → Common References</strong>, and verify that your sidebar page appears,
+        renders cleanly in both Dark and Light themes, and shows your credits on the <strong>About</strong> page.
       </p>
 
       <h2 id="contributing">Contribution &amp; PR Workflow</h2>

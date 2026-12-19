@@ -73,6 +73,7 @@
           <ul class="nav-list">
             <li><a class="nav-link" href="development.html">Create a Module</a></li>
             <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#theme-engine">Theme Engine</a></li>
             <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
           </ul>
         </div>
@@ -90,7 +91,7 @@
       <p class="page-lead">
         <strong>StreamTool</strong> is an integrated, modular utility suite built directly for
         <a href="https://streamer.bot/" target="_blank" rel="noopener">Streamer.bot</a>.
-        It embeds a native tabbed management window inside Streamer.bot—no extra background apps,
+        It embeds a native Fluent WPF management window styled to match Streamer.bot 1.0+—no extra background apps,
         browser servers, or external runtimes required.
       </p>
 
@@ -114,8 +115,8 @@
           <div class="card-eyebrow">01 // Zero Extra Software</div>
           <h3 class="card-title">Native Integration</h3>
           <p class="card-desc">
-            Runs inside Streamer.bot on a dedicated WinForms STA thread via a single DLL reference and
-            <code>CPHInline.cs</code> bridge.
+            Runs inside Streamer.bot on a dedicated WPF STA thread via a single DLL reference and
+            <code>CPHInline.cs</code> bridge, with automatic Dark/Light theming matching Streamer.bot 1.0+.
           </p>
         </div>
 
@@ -124,7 +125,7 @@
           <h3 class="card-title">Modular Architecture</h3>
           <p class="card-desc">
             Every tool implements <code>IToolModule</code> and ships with an embedded <code>manifest.json</code>.
-            New tabs register automatically at runtime.
+            New sidebar pages register automatically at runtime.
           </p>
         </div>
 

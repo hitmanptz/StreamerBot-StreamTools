@@ -73,6 +73,7 @@
           <ul class="nav-list">
             <li><a class="nav-link" href="development.html">Create a Module</a></li>
             <li><a class="nav-link" href="development.html#manifest-json">Manifest Schema</a></li>
+            <li><a class="nav-link" href="development.html#theme-engine">Theme Engine</a></li>
             <li><a class="nav-link" href="development.html#contributing">PR Workflow</a></li>
           </ul>
         </div>
@@ -116,16 +117,28 @@
 ├── scripts/
 │   └── build-release.ps1           # Manifest validation, Release build &amp; release notes generator
 ├── src/
-│   ├── StreamTools.csproj          # .NET Framework 4.8.1 (net481), C# 7.3, WinForms
+│   ├── StreamTools.csproj          # .NET Framework 4.8.1 (net481), C# 7.3, WPF
 │   ├── Core/
-│   │   ├── StreamToolsHost.cs      # Singleton STA WinForms launcher &amp; module discovery
-│   │   ├── StreamToolsWindow.cs    # Main tabbed Form hosting module views + About tab
-│   │   ├── AboutModulesView.cs     # Built-in About tab reading embedded manifests
-│   │   ├── IToolModule.cs          # Contract implemented by every tool module
+│   │   ├── StreamToolsHost.cs      # Singleton STA WPF launcher, WarmUp() &amp; module discovery
+│   │   ├── StreamToolsWindow.cs    # Streamer.bot-style WPF sidebar window + About &amp; Appearance picker
+│   │   ├── AboutModulesView.cs     # Built-in About view reading embedded manifests &amp; theme info
+│   │   ├── IToolModule.cs          # Contract implemented by every tool module (returns FrameworkElement)
 │   │   ├── ToolAction.cs           # Lightweight Streamer.bot action DTO (Id, Name, Group, Enabled)
 │   │   ├── ToolContext.cs          # Dependency bridge passed into each module view
 │   │   ├── ToolUser.cs             # Lightweight Twitch user DTO (Id, Name)
-│   │   └── ModuleManifest.cs       # Embedded manifest.json loader &amp; metadata resolver
+│   │   ├── ModuleManifest.cs       # Embedded manifest.json loader &amp; metadata resolver
+│   │   └── Theming/
+│   │       ├── BuiltInThemes.cs    # Streamer.bot 1.0+ neutral Dark &amp; Light palettes
+│   │       ├── FluentStyles.xaml   # Embedded Fluent WPF control templates &amp; styles
+│   │       ├── IThemeProvider.cs   # Extensible theme contract + CustomThemeProvider
+│   │       ├── NumericStepper.cs   # Reusable Fluent numeric input control
+│   │       ├── ThemedDialogs.cs    # Fluent confirmation / info / error dialogs
+│   │       ├── ThemedWindow.cs     # Base WPF Window with live theme &amp; DWM title bar attachment
+│   │       ├── ThemeEngine.cs      # Theme registry, Auto host-color detection &amp; live re-theming
+│   │       ├── ThemeKeys.cs        # Strongly-typed DynamicResource key constants
+│   │       ├── ThemePalette.cs     # Frozen-brush semantic color palette &amp; accent derivation
+│   │       ├── UiFactory.cs        # Fluent card, KPI, button, DataGrid &amp; status helpers
+│   │       └── WindowChromeHelper.cs # Windows 10/11 DWM dark/light title bar &amp; rounded corners
 │   └── Modules/
 │       ├── ActionPaywall/
 │       │   ├── manifest.json
@@ -180,7 +193,12 @@
           <span>C# // CPHInline.cs → StreamToolsHost Bridge</span>
           <button class="copy-btn" type="button">Copy</button>
         </div>
-        <pre><code>public bool Execute()
+        <pre><code>public void Init()
+{
+    StreamToolsHost.WarmUp();
+}
+
+public bool Execute()
 {
     StreamToolsHost.OpenWindow(
         login =&gt;
@@ -193,11 +211,11 @@
             var u = CPH.TwitchGetUserInfoById(id);
             return u == null ? null : new ToolUser(u.UserId, u.UserName);
         },
-            msg =&gt; CPH.LogError("[Stream Tools] " + msg),
-            () =&gt; StreamToolsHost.ReadActionsFromProxy(CPH)
-        );
-        return true;
-    }</code></pre>
+        msg =&gt; CPH.LogError("[Stream Tools] " + msg),
+        () =&gt; StreamToolsHost.ReadActionsFromProxy(CPH)
+    );
+    return true;
+}</code></pre>
       </div>
 
       <h2 id="core-api">Core Host &amp; API Reference</h2>
@@ -215,25 +233,43 @@
             <tr>
               <td><code>StreamToolsHost</code></td>
               <td>
-                Manages a thread-safe singleton window reference (<code>WindowLock</code>). If the window is already open,
-                restores and activates it via <code>BeginInvoke</code>; otherwise spins up a background <code>ApartmentState.STA</code>
-                thread and runs <code>Application.Run(new StreamToolsWindow(...))</code>. Also exposes <code>DataFolder</code>
-                and reflection-based <code>DiscoverModules()</code>.
+                Manages a thread-safe singleton WPF window reference (<code>WindowLock</code>). If already open,
+                restores and activates it via <code>Dispatcher.BeginInvoke</code>; otherwise spins up a dedicated
+                <code>ApartmentState.STA</code> thread running <code>Dispatcher.Run()</code>. Also exposes
+                <code>WarmUp()</code> (pre-caches manifests, theme preference, and XAML JIT on bot start),
+                <code>Theme</code>, <code>DataFolder</code>, and reflection-based module discovery.
               </td>
             </tr>
             <tr>
               <td><code>StreamToolsWindow</code></td>
               <td>
-                WinForms <code>Form</code> (1060×620, DPI-aware) that creates a <code>TabControl</code>, adds one
-                <code>TabPage</code> per discovered <code>IToolModule</code> sorted alphabetically by name, and appends
-                the built-in <code>About</code> tab.
+                WPF <code>ThemedWindow</code> (1340×820 default, clamped to <code>WorkArea</code>) styled after
+                Streamer.bot 1.0+ with a left navigation sidebar, rounded content pane, module page header,
+                pinned <strong>About</strong> entry, and live <strong>Appearance</strong> theme switcher.
               </td>
             </tr>
             <tr>
               <td><code>IToolModule</code></td>
               <td>
                 Interface with three members: <code>ModuleManifest Manifest { get; }</code>, <code>string Title { get; }</code>,
-                and <code>Control CreateView(ToolContext context)</code>.
+                and <code>FrameworkElement CreateView(ToolContext context)</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>ThemeEngine</code> &amp; <code>IThemeProvider</code></td>
+              <td>
+                Central WPF theming service in <code>StreamTools.Core.Theming</code>. Embeds <code>FluentStyles.xaml</code>
+                as a raw resource (immune to plugin <code>pack://</code> URI issues), auto-matches Streamer.bot's live
+                Dark/Light palette and accent color asynchronously, persists theme choice to <code>Data/streamtools_theme.json</code>,
+                and lets modules register custom themes via <code>RegisterTheme(IThemeProvider)</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>UiFactory</code>, <code>ThemedWindow</code> &amp; <code>ThemedDialogs</code></td>
+              <td>
+                Reusable Fluent UI builders (<code>Card</code>, <code>KpiCard</code>, <code>PrimaryButton</code>,
+                <code>CreateDataGrid</code>, <code>NumericStepper</code>), DWM-themed dialog windows, and Fluent
+                confirmation/info/error prompts bound to <code>ThemeKeys</code>.
               </td>
             </tr>
             <tr>
