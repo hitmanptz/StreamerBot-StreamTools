@@ -88,6 +88,62 @@ namespace StreamTools.Core.Theming
             return (Color)parsed;
         }
 
+        public ThemePalette Clone()
+        {
+            return (ThemePalette)MemberwiseClone();
+        }
+
+        /// <summary>
+        /// Updates the accent, hover, pressed, subtle, selection, and nav indicator tokens from a single base accent color.
+        /// </summary>
+        public void ApplyAccent(Color accent, bool isDark)
+        {
+            Color opaqueAccent = Color.FromRgb(accent.R, accent.G, accent.B);
+            Accent = opaqueAccent;
+            AccentHover = isDark
+                ? Blend(opaqueAccent, Colors.White, 0.14)
+                : Blend(opaqueAccent, Colors.Black, 0.12);
+            AccentPressed = isDark
+                ? Blend(opaqueAccent, Colors.Black, 0.16)
+                : Blend(opaqueAccent, Colors.Black, 0.22);
+            AccentSubtle = Blend(opaqueAccent, isDark ? CardBackground : ContentBackground, isDark ? 0.78 : 0.84);
+            AccentForeground = GetLuminance(opaqueAccent) > 0.56
+                ? Parse("#141414")
+                : Colors.White;
+            NavIndicator = isDark
+                ? Blend(opaqueAccent, Colors.White, 0.12)
+                : opaqueAccent;
+            GridRowSelected = Blend(opaqueAccent, GridRowBackground, isDark ? 0.76 : 0.84);
+        }
+
+        public static Color CompositeOver(Color foreground, Color background)
+        {
+            if (foreground.A == 255)
+                return Color.FromRgb(foreground.R, foreground.G, foreground.B);
+            if (foreground.A == 0)
+                return Color.FromRgb(background.R, background.G, background.B);
+
+            double a = foreground.A / 255.0;
+            byte r = (byte)Math.Round(foreground.R * a + background.R * (1.0 - a));
+            byte g = (byte)Math.Round(foreground.G * a + background.G * (1.0 - a));
+            byte b = (byte)Math.Round(foreground.B * a + background.B * (1.0 - a));
+            return Color.FromRgb(r, g, b);
+        }
+
+        public static Color Blend(Color from, Color to, double amount)
+        {
+            double t = amount < 0.0 ? 0.0 : (amount > 1.0 ? 1.0 : amount);
+            byte r = (byte)Math.Round(from.R + (to.R - from.R) * t);
+            byte g = (byte)Math.Round(from.G + (to.G - from.G) * t);
+            byte b = (byte)Math.Round(from.B + (to.B - from.B) * t);
+            return Color.FromRgb(r, g, b);
+        }
+
+        public static double GetLuminance(Color color)
+        {
+            return (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
+        }
+
         /// <summary>
         /// Applies all palette tokens into the target <see cref="ResourceDictionary"/> using frozen brushes.
         /// </summary>

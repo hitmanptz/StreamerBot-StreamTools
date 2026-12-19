@@ -118,12 +118,8 @@ namespace StreamTools.Core
 
         private UIElement BuildSidebar()
         {
-            var container = new Border
-            {
-                BorderThickness = new Thickness(0, 0, 1, 0)
-            };
+            var container = new Border();
             container.SetResourceReference(Border.BackgroundProperty, ThemeKeys.SidebarBackgroundBrush);
-            container.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.SubtleBorderBrush);
 
             var layout = new Grid();
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -280,8 +276,15 @@ namespace StreamTools.Core
 
         private UIElement BuildContentArea()
         {
-            var surface = new Border();
+            // Matches Streamer.bot 1.0+ WPF-UI NavigationView content surface:
+            // slightly lighter neutral pane with a rounded top-left corner inside the #202020 shell.
+            var surface = new Border
+            {
+                CornerRadius = new CornerRadius(8, 0, 0, 0),
+                BorderThickness = new Thickness(1, 1, 0, 0)
+            };
             surface.SetResourceReference(Border.BackgroundProperty, ThemeKeys.ContentBackgroundBrush);
+            surface.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.SubtleBorderBrush);
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

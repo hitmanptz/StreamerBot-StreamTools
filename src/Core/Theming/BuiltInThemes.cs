@@ -1,7 +1,7 @@
 namespace StreamTools.Core.Theming
 {
     /// <summary>
-    /// Built-in Fluent themes modeled after Streamer.bot 1.0+ (WPF-UI Dark and Light).
+    /// Built-in Fluent themes matched to Streamer.bot 1.0+ (WPF-UI neutral Dark and Light palettes).
     /// </summary>
     public static class BuiltInThemes
     {
@@ -15,59 +15,61 @@ namespace StreamTools.Core.Theming
             true,
             new ThemePalette
             {
-                WindowBackground = ThemePalette.Parse("#1B1B1F"),
-                SidebarBackground = ThemePalette.Parse("#202025"),
-                ContentBackground = ThemePalette.Parse("#1C1C21"),
-                CardBackground = ThemePalette.Parse("#26262C"),
-                CardAltBackground = ThemePalette.Parse("#2B2B32"),
+                // Exact neutral Windows 11 / WPF-UI Dark surfaces used by Streamer.bot 1.0.7
+                WindowBackground = ThemePalette.Parse("#202020"),
+                SidebarBackground = ThemePalette.Parse("#202020"),
+                ContentBackground = ThemePalette.Parse("#272727"),
+                CardBackground = ThemePalette.Parse("#323232"),
+                CardAltBackground = ThemePalette.Parse("#2E2E2E"),
 
-                ControlBackground = ThemePalette.Parse("#2E2E36"),
-                ControlHover = ThemePalette.Parse("#373741"),
-                ControlPressed = ThemePalette.Parse("#27272E"),
-                ControlDisabled = ThemePalette.Parse("#24242A"),
-                InputBackground = ThemePalette.Parse("#1E1E24"),
-                InputFocusBackground = ThemePalette.Parse("#19191F"),
+                ControlBackground = ThemePalette.Parse("#323232"),
+                ControlHover = ThemePalette.Parse("#3B3B3B"),
+                ControlPressed = ThemePalette.Parse("#2B2B2B"),
+                ControlDisabled = ThemePalette.Parse("#2C2C2C"),
+                InputBackground = ThemePalette.Parse("#232323"),
+                InputFocusBackground = ThemePalette.Parse("#1F1F1F"),
 
-                Border = ThemePalette.Parse("#383842"),
-                SubtleBorder = ThemePalette.Parse("#2D2D35"),
-                ControlBorder = ThemePalette.Parse("#41414D"),
-                ControlHoverBorder = ThemePalette.Parse("#545464"),
+                Border = ThemePalette.Parse("#3C3C3C"),
+                SubtleBorder = ThemePalette.Parse("#313131"),
+                ControlBorder = ThemePalette.Parse("#444444"),
+                ControlHoverBorder = ThemePalette.Parse("#555555"),
 
-                Accent = ThemePalette.Parse("#4C8BF5"),
-                AccentHover = ThemePalette.Parse("#5E99F8"),
-                AccentPressed = ThemePalette.Parse("#3B78E0"),
-                AccentSubtle = ThemePalette.Parse("#243450"),
-                AccentForeground = ThemePalette.Parse("#FFFFFF"),
+                // Neutral-compatible Fluent accent (overridden automatically in Auto mode to match Streamer.bot / Windows accent)
+                Accent = ThemePalette.Parse("#60CDFF"),
+                AccentHover = ThemePalette.Parse("#74D4FF"),
+                AccentPressed = ThemePalette.Parse("#4BB6E8"),
+                AccentSubtle = ThemePalette.Parse("#2B3B45"),
+                AccentForeground = ThemePalette.Parse("#141414"),
 
-                TextPrimary = ThemePalette.Parse("#F3F3F6"),
-                TextSecondary = ThemePalette.Parse("#B2B2BE"),
-                TextMuted = ThemePalette.Parse("#848494"),
-                TextDisabled = ThemePalette.Parse("#5F5F6E"),
+                TextPrimary = ThemePalette.Parse("#FFFFFF"),
+                TextSecondary = ThemePalette.Parse("#CFCFCF"),
+                TextMuted = ThemePalette.Parse("#9A9A9A"),
+                TextDisabled = ThemePalette.Parse("#6B6B6B"),
 
-                Success = ThemePalette.Parse("#4ADE80"),
-                SuccessBackground = ThemePalette.Parse("#173324"),
-                Warning = ThemePalette.Parse("#FBBF24"),
-                WarningBackground = ThemePalette.Parse("#382C14"),
-                Danger = ThemePalette.Parse("#E5484D"),
-                DangerHover = ThemePalette.Parse("#F25C61"),
+                Success = ThemePalette.Parse("#6CCB5F"),
+                SuccessBackground = ThemePalette.Parse("#223822"),
+                Warning = ThemePalette.Parse("#FCE100"),
+                WarningBackground = ThemePalette.Parse("#3D351A"),
+                Danger = ThemePalette.Parse("#FF99A4"),
+                DangerHover = ThemePalette.Parse("#E5484D"),
                 DangerPressed = ThemePalette.Parse("#C9363B"),
-                DangerBackground = ThemePalette.Parse("#3B1B20"),
+                DangerBackground = ThemePalette.Parse("#3F2326"),
                 DangerForeground = ThemePalette.Parse("#FFFFFF"),
 
-                NavItemHover = ThemePalette.Parse("#2A2A32"),
-                NavItemSelected = ThemePalette.Parse("#2E313D"),
-                NavIndicator = ThemePalette.Parse("#60A5FA"),
+                NavItemHover = ThemePalette.Parse("#2B2B2B"),
+                NavItemSelected = ThemePalette.Parse("#2D2D2D"),
+                NavIndicator = ThemePalette.Parse("#60CDFF"),
 
-                GridHeaderBackground = ThemePalette.Parse("#24242B"),
-                GridRowBackground = ThemePalette.Parse("#202026"),
-                GridAltRowBackground = ThemePalette.Parse("#24242B"),
-                GridRowHover = ThemePalette.Parse("#2D2F3A"),
-                GridRowSelected = ThemePalette.Parse("#253957"),
-                GridLine = ThemePalette.Parse("#2F2F38"),
+                GridHeaderBackground = ThemePalette.Parse("#2D2D2D"),
+                GridRowBackground = ThemePalette.Parse("#272727"),
+                GridAltRowBackground = ThemePalette.Parse("#2B2B2B"),
+                GridRowHover = ThemePalette.Parse("#343434"),
+                GridRowSelected = ThemePalette.Parse("#383838"),
+                GridLine = ThemePalette.Parse("#353535"),
 
-                ScrollTrack = ThemePalette.Parse("#1C1C21"),
-                ScrollThumb = ThemePalette.Parse("#464654"),
-                ScrollThumbHover = ThemePalette.Parse("#5C5C6E")
+                ScrollTrack = ThemePalette.Parse("#272727"),
+                ScrollThumb = ThemePalette.Parse("#4F4F4F"),
+                ScrollThumbHover = ThemePalette.Parse("#686868")
             });
 
         public static readonly IThemeProvider StreamerBotLight = new CustomThemeProvider(
@@ -76,59 +78,60 @@ namespace StreamTools.Core.Theming
             false,
             new ThemePalette
             {
-                WindowBackground = ThemePalette.Parse("#F3F3F7"),
-                SidebarBackground = ThemePalette.Parse("#ECECF1"),
-                ContentBackground = ThemePalette.Parse("#F7F7FA"),
+                // Exact neutral Windows 11 / WPF-UI Light surfaces used by Streamer.bot 1.0.7
+                WindowBackground = ThemePalette.Parse("#F3F3F3"),
+                SidebarBackground = ThemePalette.Parse("#F3F3F3"),
+                ContentBackground = ThemePalette.Parse("#F9F9F9"),
                 CardBackground = ThemePalette.Parse("#FFFFFF"),
-                CardAltBackground = ThemePalette.Parse("#F4F4F8"),
+                CardAltBackground = ThemePalette.Parse("#F6F6F6"),
 
                 ControlBackground = ThemePalette.Parse("#FFFFFF"),
-                ControlHover = ThemePalette.Parse("#F0F1F6"),
-                ControlPressed = ThemePalette.Parse("#E4E6EE"),
-                ControlDisabled = ThemePalette.Parse("#F1F1F5"),
+                ControlHover = ThemePalette.Parse("#F5F5F5"),
+                ControlPressed = ThemePalette.Parse("#EBEBEB"),
+                ControlDisabled = ThemePalette.Parse("#F2F2F2"),
                 InputBackground = ThemePalette.Parse("#FFFFFF"),
                 InputFocusBackground = ThemePalette.Parse("#FFFFFF"),
 
-                Border = ThemePalette.Parse("#DCDCE4"),
-                SubtleBorder = ThemePalette.Parse("#E8E8EE"),
-                ControlBorder = ThemePalette.Parse("#CFCFD9"),
-                ControlHoverBorder = ThemePalette.Parse("#B4B4C4"),
+                Border = ThemePalette.Parse("#E5E5E5"),
+                SubtleBorder = ThemePalette.Parse("#EAEAEA"),
+                ControlBorder = ThemePalette.Parse("#D6D6D6"),
+                ControlHoverBorder = ThemePalette.Parse("#BDBDBD"),
 
-                Accent = ThemePalette.Parse("#2563EB"),
-                AccentHover = ThemePalette.Parse("#1D4ED8"),
-                AccentPressed = ThemePalette.Parse("#1E40AF"),
-                AccentSubtle = ThemePalette.Parse("#DBEAFE"),
+                Accent = ThemePalette.Parse("#0067C0"),
+                AccentHover = ThemePalette.Parse("#005BA8"),
+                AccentPressed = ThemePalette.Parse("#004E91"),
+                AccentSubtle = ThemePalette.Parse("#E3F0FC"),
                 AccentForeground = ThemePalette.Parse("#FFFFFF"),
 
-                TextPrimary = ThemePalette.Parse("#18181D"),
-                TextSecondary = ThemePalette.Parse("#4E4E5A"),
-                TextMuted = ThemePalette.Parse("#71717F"),
-                TextDisabled = ThemePalette.Parse("#A1A1AE"),
+                TextPrimary = ThemePalette.Parse("#1A1A1A"),
+                TextSecondary = ThemePalette.Parse("#5C5C5C"),
+                TextMuted = ThemePalette.Parse("#767676"),
+                TextDisabled = ThemePalette.Parse("#A6A6A6"),
 
-                Success = ThemePalette.Parse("#15803D"),
-                SuccessBackground = ThemePalette.Parse("#DCFCE7"),
-                Warning = ThemePalette.Parse("#B45309"),
-                WarningBackground = ThemePalette.Parse("#FEF3C7"),
-                Danger = ThemePalette.Parse("#DC2626"),
-                DangerHover = ThemePalette.Parse("#B91C1C"),
-                DangerPressed = ThemePalette.Parse("#991B1B"),
-                DangerBackground = ThemePalette.Parse("#FEE2E2"),
+                Success = ThemePalette.Parse("#0F7B0F"),
+                SuccessBackground = ThemePalette.Parse("#DFF6DD"),
+                Warning = ThemePalette.Parse("#9D5D00"),
+                WarningBackground = ThemePalette.Parse("#FFF4CE"),
+                Danger = ThemePalette.Parse("#C42B1C"),
+                DangerHover = ThemePalette.Parse("#A82417"),
+                DangerPressed = ThemePalette.Parse("#8E1E13"),
+                DangerBackground = ThemePalette.Parse("#FDE7E9"),
                 DangerForeground = ThemePalette.Parse("#FFFFFF"),
 
-                NavItemHover = ThemePalette.Parse("#E2E3EC"),
-                NavItemSelected = ThemePalette.Parse("#DCE4F7"),
-                NavIndicator = ThemePalette.Parse("#2563EB"),
+                NavItemHover = ThemePalette.Parse("#EAEAEA"),
+                NavItemSelected = ThemePalette.Parse("#E6E6E6"),
+                NavIndicator = ThemePalette.Parse("#0067C0"),
 
-                GridHeaderBackground = ThemePalette.Parse("#F1F1F6"),
+                GridHeaderBackground = ThemePalette.Parse("#F3F3F3"),
                 GridRowBackground = ThemePalette.Parse("#FFFFFF"),
-                GridAltRowBackground = ThemePalette.Parse("#F9F9FC"),
-                GridRowHover = ThemePalette.Parse("#EEF2FF"),
-                GridRowSelected = ThemePalette.Parse("#DBEAFE"),
-                GridLine = ThemePalette.Parse("#E6E6EE"),
+                GridAltRowBackground = ThemePalette.Parse("#FAFAFA"),
+                GridRowHover = ThemePalette.Parse("#F0F0F0"),
+                GridRowSelected = ThemePalette.Parse("#E3EEF9"),
+                GridLine = ThemePalette.Parse("#EAEAEA"),
 
-                ScrollTrack = ThemePalette.Parse("#F2F2F6"),
-                ScrollThumb = ThemePalette.Parse("#C4C4D0"),
-                ScrollThumbHover = ThemePalette.Parse("#A4A4B6")
+                ScrollTrack = ThemePalette.Parse("#F3F3F3"),
+                ScrollThumb = ThemePalette.Parse("#C7C7C7"),
+                ScrollThumbHover = ThemePalette.Parse("#A6A6A6")
             });
     }
 }

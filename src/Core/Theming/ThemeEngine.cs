@@ -230,23 +230,11 @@ namespace StreamTools.Core.Theming
         /// </summary>
         public static bool DetectHostIsDark()
         {
-            // 1. Inspect host WPF Application.Current (Streamer.bot 1.0+) background luminance safely.
-            try
-            {
-                var app = Application.Current;
-                if (app != null && app.Resources != null)
-                {
-                    bool? detected = TryDetectDarkFromResources(app.Resources);
-                    if (detected.HasValue)
-                        return detected.Value;
-                }
-            }
-            catch
-            {
-                // Cross-thread or host resource access failed; fall back cleanly.
-            }
+            var snapshot = TryCaptureHostColors();
+            if (snapshot != null && snapshot.IsDark.HasValue)
+                return snapshot.IsDark.Value;
 
-            // 2. Inspect Windows Personalize AppsUseLightTheme registry setting.
+            // Inspect Windows Personalize AppsUseLightTheme registry setting.
             try
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(
@@ -268,36 +256,158 @@ namespace StreamTools.Core.Theming
             return true;
         }
 
-        private static bool? TryDetectDarkFromResources(ResourceDictionary resources)
+        private sealed class HostColorSnapshot
         {
-            // Common WPF-UI / Fluent / MahApps / generic background resource keys
-            string[] probeKeys =
+            public bool? IsDark;
+            public Color? WindowBackground;
+            public Color? ContentBackground;
+            public Color? CardBackground;
+            public Color? Accent;
+        }
+
+        private static HostColorSnapshot TryCaptureHostColors()
+        {
+            try
             {
+                var app = Application.Current;
+                if (app == null)
+                    return null;
+
+                Func<HostColorSnapshot> readAction = () => ReadHostColorsOnAppThread(app);
+
+                var appDispatcher = app.Dispatcher;
+                if (appDispatcher == null || appDispatcher.HasShutdownStarted)
+                    return null;
+
+                if (appDispatcher.CheckAccess())
+                    return readAction();
+
+                return appDispatcher.Invoke(readAction, DispatcherPriority.Send, System.Threading.CancellationToken.None, TimeSpan.FromMilliseconds(250));
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static HostColorSnapshot ReadHostColorsOnAppThread(Application app)
+        {
+            if (app == null || app.Resources == null)
+                return null;
+
+            var resources = app.Resources;
+            var snapshot = new HostColorSnapshot();
+
+            // 1. Base window / application background (WPF-UI / Fluent standard keys)
+            Color? bg = TryGetResourceColor(resources,
                 "ApplicationBackgroundBrush",
                 "ApplicationBackgroundColor",
                 "SolidBackgroundFillColorBaseBrush",
                 "SolidBackgroundFillColorBase",
-                "WindowBackgroundBrush",
-                "ControlFillColorDefaultBrush"
-            };
+                "WindowBackgroundBrush");
 
-            foreach (string key in probeKeys)
+            if (bg.HasValue && bg.Value.A > 0)
             {
-                if (!resources.Contains(key))
+                Color opaqueBg = Color.FromRgb(bg.Value.R, bg.Value.G, bg.Value.B);
+                snapshot.WindowBackground = opaqueBg;
+                snapshot.IsDark = ThemePalette.GetLuminance(opaqueBg) < 0.5;
+            }
+
+            // 2. Content layer background (e.g. #272727 in WPF-UI Dark)
+            Color? layer = TryGetResourceColor(resources,
+                "LayerFillColorDefaultBrush",
+                "LayerFillColorDefault",
+                "SolidBackgroundFillColorSecondaryBrush",
+                "SolidBackgroundFillColorSecondary");
+            if (layer.HasValue && layer.Value.A > 0)
+            {
+                Color baseRef = snapshot.WindowBackground ?? ((snapshot.IsDark ?? true)
+                    ? BuiltInThemes.StreamerBotDark.Palette.WindowBackground
+                    : BuiltInThemes.StreamerBotLight.Palette.WindowBackground);
+                snapshot.ContentBackground = ThemePalette.CompositeOver(layer.Value, baseRef);
+            }
+
+            // 3. Card surface background (e.g. #323232 in WPF-UI Dark)
+            Color? card = TryGetResourceColor(resources,
+                "CardBackgroundFillColorDefaultBrush",
+                "CardBackgroundFillColorDefault",
+                "ControlFillColorDefaultBrush",
+                "ControlFillColorDefault");
+            if (card.HasValue && card.Value.A > 0)
+            {
+                Color contentRef = snapshot.ContentBackground ?? ((snapshot.IsDark ?? true)
+                    ? BuiltInThemes.StreamerBotDark.Palette.ContentBackground
+                    : BuiltInThemes.StreamerBotLight.Palette.ContentBackground);
+                snapshot.CardBackground = ThemePalette.CompositeOver(card.Value, contentRef);
+            }
+
+            // 4. Accent color (WPF-UI SystemAccentColor / AccentFillColorDefault)
+            bool isDark = snapshot.IsDark ?? true;
+            Color? accent = isDark
+                ? TryGetResourceColor(resources,
+                    "AccentFillColorDefaultBrush",
+                    "SystemAccentColorSecondaryBrush",
+                    "SystemAccentColorPrimaryBrush",
+                    "SystemAccentColorLight2Brush",
+                    "SystemAccentColorSecondary",
+                    "SystemAccentColorPrimary",
+                    "ControlAccentBrush")
+                : TryGetResourceColor(resources,
+                    "AccentFillColorDefaultBrush",
+                    "SystemAccentColorPrimaryBrush",
+                    "SystemAccentColorDark1Brush",
+                    "SystemAccentColorPrimary",
+                    "ControlAccentBrush");
+
+            if (accent.HasValue && accent.Value.A > 180)
+                snapshot.Accent = Color.FromRgb(accent.Value.R, accent.Value.G, accent.Value.B);
+
+            return snapshot;
+        }
+
+        private static Color? TryGetResourceColor(ResourceDictionary resources, params string[] keys)
+        {
+            foreach (string key in keys)
+            {
+                object value = null;
+                try
+                {
+                    if (resources.Contains(key))
+                        value = resources[key];
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (value == null)
                     continue;
 
-                object value = resources[key];
-                Color? color = null;
                 if (value is SolidColorBrush)
-                    color = ((SolidColorBrush)value).Color;
-                else if (value is Color)
-                    color = (Color)value;
-
-                if (color.HasValue && color.Value.A > 0)
                 {
-                    double luminance = (0.299 * color.Value.R + 0.587 * color.Value.G + 0.114 * color.Value.B) / 255.0;
-                    return luminance < 0.5;
+                    var brush = (SolidColorBrush)value;
+                    byte a = (byte)Math.Round(brush.Color.A * brush.Opacity);
+                    return Color.FromArgb(a, brush.Color.R, brush.Color.G, brush.Color.B);
                 }
+
+                if (value is Color)
+                    return (Color)value;
+            }
+
+            return null;
+        }
+
+        private static Color? TryGetWindowsAccentColor()
+        {
+            try
+            {
+                Color glass = SystemParameters.WindowGlassColor;
+                if (glass.A > 0)
+                    return Color.FromRgb(glass.R, glass.G, glass.B);
+            }
+            catch
+            {
+                // SystemParameters unavailable in headless/restricted contexts.
             }
 
             return null;
@@ -307,13 +417,67 @@ namespace StreamTools.Core.Theming
         {
             if (string.Equals(themeId, BuiltInThemes.AutoId, StringComparison.OrdinalIgnoreCase))
             {
-                bool hostIsDark = DetectHostIsDark();
-                return hostIsDark ? BuiltInThemes.StreamerBotDark : BuiltInThemes.StreamerBotLight;
+                return BuildAutoMatchedHostTheme();
             }
 
             var match = providers.FirstOrDefault(p =>
                 string.Equals(p.Id, themeId, StringComparison.OrdinalIgnoreCase));
             return match ?? BuiltInThemes.StreamerBotDark;
+        }
+
+        private static IThemeProvider BuildAutoMatchedHostTheme()
+        {
+            var host = TryCaptureHostColors();
+            bool isDark = host != null && host.IsDark.HasValue
+                ? host.IsDark.Value
+                : DetectHostIsDark();
+
+            var baseProvider = isDark ? BuiltInThemes.StreamerBotDark : BuiltInThemes.StreamerBotLight;
+            var palette = baseProvider.Palette.Clone();
+
+            if (host != null)
+            {
+                if (host.WindowBackground.HasValue)
+                {
+                    palette.WindowBackground = host.WindowBackground.Value;
+                    palette.SidebarBackground = host.WindowBackground.Value;
+                }
+
+                if (host.ContentBackground.HasValue)
+                {
+                    palette.ContentBackground = host.ContentBackground.Value;
+                    palette.ScrollTrack = host.ContentBackground.Value;
+                    palette.GridRowBackground = host.ContentBackground.Value;
+                }
+
+                if (host.CardBackground.HasValue)
+                {
+                    palette.CardBackground = host.CardBackground.Value;
+                }
+            }
+
+            // Use Streamer.bot's live WPF-UI accent if available, otherwise Windows accent color.
+            Color? accent = (host != null && host.Accent.HasValue)
+                ? host.Accent
+                : TryGetWindowsAccentColor();
+
+            if (accent.HasValue)
+            {
+                Color adjustedAccent = accent.Value;
+                // Keep dark-mode accent legible if Windows accent is very dark
+                if (isDark && ThemePalette.GetLuminance(adjustedAccent) < 0.32)
+                    adjustedAccent = ThemePalette.Blend(adjustedAccent, Colors.White, 0.35);
+                else if (!isDark && ThemePalette.GetLuminance(adjustedAccent) > 0.72)
+                    adjustedAccent = ThemePalette.Blend(adjustedAccent, Colors.Black, 0.28);
+
+                palette.ApplyAccent(adjustedAccent, isDark);
+            }
+
+            return new CustomThemeProvider(
+                BuiltInThemes.AutoId,
+                isDark ? "Streamer.bot Dark (Auto)" : "Streamer.bot Light (Auto)",
+                isDark,
+                palette);
         }
 
         private void BroadcastThemeChange(IThemeProvider theme)
