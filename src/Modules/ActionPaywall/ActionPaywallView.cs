@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Data;
-using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using StreamTools.Core;
+using StreamTools.Core.Theming;
 
 namespace StreamTools.Modules.ActionPaywall
 {
@@ -18,133 +21,86 @@ namespace StreamTools.Modules.ActionPaywall
         private const int FilterAllActions = 1;
         private const int FilterUnconfiguredOnly = 2;
 
+        private sealed class RuleRow
+        {
+            public string Action { get; set; }
+            public string Group { get; set; }
+            public string Triggers { get; set; }
+            public string Wired { get; set; }
+            public string PointsAccess { get; set; }
+            public string FreeAccess { get; set; }
+            public string RuleSummary { get; set; }
+            public string Active { get; set; }
+        }
+
         private readonly ToolContext context;
         private readonly PaywallStore store;
 
         // Rules editor controls
-        private readonly ComboBox editorGroupFilter = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 170,
-            AccessibleName = "Filter actions by group"
-        };
+        private readonly ComboBox editorGroupFilter = new ComboBox { Width = 175 };
         private readonly ComboBox actionPicker = new ComboBox
         {
-            DropDownStyle = ComboBoxStyle.DropDown,
-            AutoCompleteMode = AutoCompleteMode.SuggestAppend,
-            AutoCompleteSource = AutoCompleteSource.ListItems,
-            Dock = DockStyle.Fill,
-            AccessibleName = "Action name"
+            IsEditable = true,
+            IsTextSearchEnabled = true,
+            StaysOpenOnEdit = false
         };
         private readonly CheckBox ruleEnabledCheck = new CheckBox
         {
-            Text = "Active",
-            Checked = true,
-            AutoSize = true,
-            Anchor = AnchorStyles.Left
+            Content = "Active",
+            IsChecked = true,
+            VerticalAlignment = VerticalAlignment.Center
         };
-        private readonly ComboBox pointsTierCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 215,
-            AccessibleName = "Channel Points access tier"
-        };
-        private readonly ComboBox freeTierCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 215,
-            AccessibleName = "Free access tier (reward refund or command)"
-        };
-        private readonly Button saveRuleButton = new Button { Text = "Save rule", AutoSize = true };
-        private readonly Button clearEditorButton = new Button { Text = "Clear", AutoSize = true };
+        private readonly ComboBox pointsTierCombo = new ComboBox { Width = 225 };
+        private readonly ComboBox freeTierCombo = new ComboBox { Width = 225 };
+        private readonly Button saveRuleButton = UiFactory.PrimaryButton("Save rule");
+        private readonly Button clearEditorButton = UiFactory.SecondaryButton("Clear");
 
         // Rules table & filter controls
-        private readonly TextBox searchBox = new TextBox { Width = 190, AccessibleName = "Search actions" };
-        private readonly ComboBox showModeCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 195,
-            AccessibleName = "Display mode"
-        };
-        private readonly ComboBox tableGroupFilter = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 170,
-            AccessibleName = "Table group filter"
-        };
-        private readonly DataGridView grid = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AllowUserToResizeRows = false,
-            RowHeadersVisible = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells,
-            BackgroundColor = SystemColors.Window,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = true
-        };
-        private readonly Button toggleRuleButton = new Button { Text = "Pause / Enable", AutoSize = true, Enabled = false };
-        private readonly Button removeRuleButton = new Button { Text = "Remove rule", AutoSize = true, Enabled = false };
-        private readonly Button refreshButton = new Button { Text = "Refresh actions", AutoSize = true };
-        private readonly Label countLabel = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(8, 6, 3, 3) };
-        private readonly Label rulesStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
+        private readonly TextBox searchBox = new TextBox { Width = 200 };
+        private readonly ComboBox showModeCombo = new ComboBox { Width = 205 };
+        private readonly ComboBox tableGroupFilter = new ComboBox { Width = 175 };
+        private readonly DataGrid grid = UiFactory.CreateDataGrid();
+        private readonly Button toggleRuleButton = UiFactory.SecondaryButton("Pause / Enable");
+        private readonly Button removeRuleButton = UiFactory.DangerButton("Remove rule");
+        private readonly Button refreshButton = UiFactory.SecondaryButton("Refresh actions");
+        private readonly TextBlock countLabel = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock rulesStatus = UiFactory.StatusText("Loading...");
 
         // Settings controls
         private readonly CheckBox enforceDefaultCheck = new CheckBox
         {
-            Text = "Apply default paywall rule to unlisted actions",
-            AutoSize = true
+            Content = "Apply default paywall rule to unlisted actions"
         };
-        private readonly ComboBox defaultPointsCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 225,
-            AccessibleName = "Default points access tier"
-        };
-        private readonly ComboBox defaultFreeCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 225,
-            AccessibleName = "Default free access tier"
-        };
-        private readonly Label defaultRuleHint = new Label
-        {
-            AutoSize = true,
-            ForeColor = SystemColors.GrayText
-        };
+        private readonly ComboBox defaultPointsCombo = new ComboBox { Width = 230 };
+        private readonly ComboBox defaultFreeCombo = new ComboBox { Width = 230 };
+        private readonly TextBlock defaultRuleHint = UiFactory.MutedText("");
         private readonly CheckBox bypassBroadcasterCheck = new CheckBox
         {
-            Text = "Broadcaster bypasses all paywalls (including Always Paid commands; rewards refunded)",
-            AutoSize = true
+            Content = "Broadcaster bypasses all paywalls (including Always Paid commands; rewards refunded)"
         };
         private readonly CheckBox bypassModeratorsCheck = new CheckBox
         {
-            Text = "Moderators bypass all paywalls",
-            AutoSize = true
+            Content = "Moderators bypass all paywalls"
         };
         private readonly CheckBox bypassVipsCheck = new CheckBox
         {
-            Text = "VIPs bypass all paywalls",
-            AutoSize = true
+            Content = "VIPs bypass all paywalls"
         };
-        private readonly TextBox rewardDeniedBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Reward denied message" };
-        private readonly TextBox rewardDisabledBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Reward disabled message" };
-        private readonly TextBox cmdAlwaysPaidBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Command always paid message" };
-        private readonly TextBox cmdPointsOrSubBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Command points or sub message" };
-        private readonly TextBox cmdSubOnlyBox = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Command sub only message" };
-        private readonly Button saveSettingsButton = new Button { Text = "Save settings", AutoSize = true };
-        private readonly Button resetMessagesButton = new Button { Text = "Reset default messages", AutoSize = true };
-        private readonly Label settingsStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
+        private readonly TextBox rewardDeniedBox = new TextBox();
+        private readonly TextBox rewardDisabledBox = new TextBox();
+        private readonly TextBox cmdAlwaysPaidBox = new TextBox();
+        private readonly TextBox cmdPointsOrSubBox = new TextBox();
+        private readonly TextBox cmdSubOnlyBox = new TextBox();
+        private readonly Button saveSettingsButton = UiFactory.PrimaryButton("Save settings");
+        private readonly Button resetMessagesButton = UiFactory.SecondaryButton("Reset default messages");
+        private readonly TextBlock settingsStatus = UiFactory.StatusText("");
 
         // State
         private PaywallConfig currentConfig = new PaywallConfig();
         private List<DiscoveredAction> discoveredActions = new List<DiscoveredAction>();
         private ActionCatalogResult lastCatalogResult;
         private bool busy;
+        private bool initialized;
         private bool suppressGridSelection;
         private bool suppressFilterEvents;
         private string pendingStatusMessage;
@@ -154,20 +110,99 @@ namespace StreamTools.Modules.ActionPaywall
             this.context = context;
             store = new PaywallStore(PaywallStore.GetDefaultPath(context.DataFolder));
 
+            ConfigureAccessibility();
+            ConfigureGridColumns();
             InitializeCombos();
 
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            var rulesPage = new TabPage("Rules") { Padding = new Padding(10) };
-            rulesPage.Controls.Add(BuildRulesPage());
+            toggleRuleButton.IsEnabled = false;
+            removeRuleButton.IsEnabled = false;
+            countLabel.SetResourceReference(TextBlock.ForegroundProperty, ThemeKeys.TextSecondaryBrush);
+            countLabel.Margin = new Thickness(8, 0, 0, 0);
 
-            var settingsPage = new TabPage("Settings & Messages") { Padding = new Padding(10) };
-            settingsPage.Controls.Add(BuildSettingsPage());
-
-            tabs.TabPages.Add(rulesPage);
-            tabs.TabPages.Add(settingsPage);
-            Controls.Add(tabs);
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "Rules", Content = BuildRulesPage() });
+            tabs.Items.Add(new TabItem { Header = "Settings & Messages", Content = BuildSettingsPage() });
+            Content = tabs;
 
             WireEvents();
+        }
+
+        private void ConfigureAccessibility()
+        {
+            AutomationProperties.SetName(editorGroupFilter, "Filter actions by group");
+            AutomationProperties.SetName(actionPicker, "Action name");
+            AutomationProperties.SetName(pointsTierCombo, "Channel Points access tier");
+            AutomationProperties.SetName(freeTierCombo, "Free access tier (reward refund or command)");
+            AutomationProperties.SetName(searchBox, "Search actions");
+            AutomationProperties.SetName(showModeCombo, "Display mode");
+            AutomationProperties.SetName(tableGroupFilter, "Table group filter");
+            AutomationProperties.SetName(defaultPointsCombo, "Default points access tier");
+            AutomationProperties.SetName(defaultFreeCombo, "Default free access tier");
+            AutomationProperties.SetName(rewardDeniedBox, "Reward denied message");
+            AutomationProperties.SetName(rewardDisabledBox, "Reward disabled message");
+            AutomationProperties.SetName(cmdAlwaysPaidBox, "Command always paid message");
+            AutomationProperties.SetName(cmdPointsOrSubBox, "Command points or sub message");
+            AutomationProperties.SetName(cmdSubOnlyBox, "Command sub only message");
+        }
+
+        private void ConfigureGridColumns()
+        {
+            grid.Columns.Add(UiFactory.TextColumn("Action", "Action", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Group", "Group", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Triggers", "Triggers", DataGridLength.Auto));
+            grid.Columns.Add(BuildWiredColumn());
+            grid.Columns.Add(UiFactory.TextColumn("Points Access", "PointsAccess", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Free Access", "FreeAccess", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Rule Summary", "RuleSummary", new DataGridLength(1, DataGridLengthUnitType.Star)));
+            grid.Columns.Add(BuildActiveColumn());
+        }
+
+        private static DataGridTextColumn BuildWiredColumn()
+        {
+            var style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.TextMutedBrush)));
+
+            var wiredTrigger = new DataTrigger { Binding = new Binding("Wired"), Value = "Wired" };
+            wiredTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.SuccessBrush)));
+            style.Triggers.Add(wiredTrigger);
+
+            var notWiredTrigger = new DataTrigger { Binding = new Binding("Wired"), Value = "Not wired" };
+            notWiredTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.DangerBrush)));
+            style.Triggers.Add(notWiredTrigger);
+
+            return new DataGridTextColumn
+            {
+                Header = "Wired",
+                Binding = new Binding("Wired"),
+                Width = DataGridLength.Auto,
+                IsReadOnly = true,
+                ElementStyle = style
+            };
+        }
+
+        private static DataGridTextColumn BuildActiveColumn()
+        {
+            var style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+            style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.TextMutedBrush)));
+
+            var yesTrigger = new DataTrigger { Binding = new Binding("Active"), Value = "Yes" };
+            yesTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.SuccessBrush)));
+            style.Triggers.Add(yesTrigger);
+
+            var pausedTrigger = new DataTrigger { Binding = new Binding("Active"), Value = "Paused" };
+            pausedTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(ThemeKeys.WarningBrush)));
+            style.Triggers.Add(pausedTrigger);
+
+            return new DataGridTextColumn
+            {
+                Header = "Active",
+                Binding = new Binding("Active"),
+                Width = DataGridLength.Auto,
+                IsReadOnly = true,
+                ElementStyle = style
+            };
         }
 
         private void InitializeCombos()
@@ -189,337 +224,256 @@ namespace StreamTools.Modules.ActionPaywall
             tableGroupFilter.SelectedIndex = 0;
         }
 
-        private Control BuildRulesPage()
+        private UIElement BuildRulesPage()
         {
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 5
-            };
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            layout.Controls.Add(new Label
-            {
-                Text = "Manage subscriber & channel point paywalls for actions triggered by Rewards, Commands, or both. Changes save immediately.",
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, 8)
-            }, 0, 0);
+            var subtitle = UiFactory.Subtitle(
+                "Manage subscriber & channel point paywalls for actions triggered by Rewards, Commands, or both. Changes save immediately.",
+                new Thickness(0, 0, 0, 10));
+            Grid.SetRow(subtitle, 0);
+            layout.Children.Add(subtitle);
 
-            layout.Controls.Add(BuildRuleEditorBox(), 0, 1);
-            layout.Controls.Add(BuildFilterBar(), 0, 2);
-            layout.Controls.Add(grid, 0, 3);
-            layout.Controls.Add(BuildRulesFooter(), 0, 4);
+            var editorCard = BuildRuleEditorCard();
+            Grid.SetRow(editorCard, 1);
+            layout.Children.Add(editorCard);
+
+            var filterBar = BuildFilterBar();
+            Grid.SetRow(filterBar, 2);
+            layout.Children.Add(filterBar);
+
+            Grid.SetRow(grid, 3);
+            layout.Children.Add(grid);
+
+            var footer = BuildRulesFooter();
+            Grid.SetRow(footer, 4);
+            layout.Children.Add(footer);
 
             return layout;
         }
 
-        private Control BuildRuleEditorBox()
+        private UIElement BuildRuleEditorCard()
         {
-            var box = new GroupBox
-            {
-                Text = "Add or Edit Paywall Rule",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(10, 8, 10, 8),
-                Margin = new Padding(0, 0, 0, 8)
-            };
+            var stack = new StackPanel();
+            stack.Children.Add(UiFactory.SectionTitle("Add or Edit Paywall Rule", new Thickness(0, 0, 0, 10)));
 
-            var editorLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 2
-            };
-            editorLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            editorLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var topRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var topRow = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 5,
-                Margin = new Padding(0, 0, 0, 6)
-            };
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var groupLbl = UiFactory.FieldLabel("Group", new Thickness(0, 0, 8, 0));
+            editorGroupFilter.Margin = new Thickness(0, 0, 14, 0);
+            var actionLbl = UiFactory.FieldLabel("Action", new Thickness(0, 0, 8, 0));
+            actionPicker.Margin = new Thickness(0, 0, 14, 0);
 
-            topRow.Controls.Add(new Label { Text = "Group", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 6, 0) }, 0, 0);
-            editorGroupFilter.Margin = new Padding(0, 0, 12, 0);
-            topRow.Controls.Add(editorGroupFilter, 1, 0);
-            topRow.Controls.Add(new Label { Text = "Action", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 6, 0) }, 2, 0);
-            actionPicker.Margin = new Padding(0, 0, 12, 0);
-            topRow.Controls.Add(actionPicker, 3, 0);
-            topRow.Controls.Add(ruleEnabledCheck, 4, 0);
+            Grid.SetColumn(groupLbl, 0);
+            Grid.SetColumn(editorGroupFilter, 1);
+            Grid.SetColumn(actionLbl, 2);
+            Grid.SetColumn(actionPicker, 3);
+            Grid.SetColumn(ruleEnabledCheck, 4);
 
-            var bottomRow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                WrapContents = true,
-                Margin = new Padding(0)
-            };
-            bottomRow.Controls.Add(new Label { Text = "Points access", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            pointsTierCombo.Margin = new Padding(0, 2, 14, 3);
-            bottomRow.Controls.Add(pointsTierCombo);
+            topRow.Children.Add(groupLbl);
+            topRow.Children.Add(editorGroupFilter);
+            topRow.Children.Add(actionLbl);
+            topRow.Children.Add(actionPicker);
+            topRow.Children.Add(ruleEnabledCheck);
+            stack.Children.Add(topRow);
 
-            bottomRow.Controls.Add(new Label { Text = "Free access", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            freeTierCombo.Margin = new Padding(0, 2, 14, 3);
-            bottomRow.Controls.Add(freeTierCombo);
+            var bottomRow = new WrapPanel { Orientation = Orientation.Horizontal };
+            bottomRow.Children.Add(UiFactory.FieldLabel("Points access", new Thickness(0, 0, 8, 4)));
+            pointsTierCombo.Margin = new Thickness(0, 0, 14, 4);
+            bottomRow.Children.Add(pointsTierCombo);
 
-            saveRuleButton.Margin = new Padding(0, 1, 6, 2);
-            clearEditorButton.Margin = new Padding(0, 1, 0, 2);
-            bottomRow.Controls.Add(saveRuleButton);
-            bottomRow.Controls.Add(clearEditorButton);
+            bottomRow.Children.Add(UiFactory.FieldLabel("Free access", new Thickness(0, 0, 8, 4)));
+            freeTierCombo.Margin = new Thickness(0, 0, 14, 4);
+            bottomRow.Children.Add(freeTierCombo);
 
-            editorLayout.Controls.Add(topRow, 0, 0);
-            editorLayout.Controls.Add(bottomRow, 0, 1);
-            box.Controls.Add(editorLayout);
-            return box;
+            saveRuleButton.Margin = new Thickness(0, 0, 8, 4);
+            clearEditorButton.Margin = new Thickness(0, 0, 0, 4);
+            bottomRow.Children.Add(saveRuleButton);
+            bottomRow.Children.Add(clearEditorButton);
+            stack.Children.Add(bottomRow);
+
+            return UiFactory.Card(stack, new Thickness(14, 12, 14, 10), new Thickness(0, 0, 0, 10));
         }
 
-        private Control BuildFilterBar()
+        private UIElement BuildFilterBar()
         {
-            var bar = new FlowLayoutPanel
+            var bar = new WrapPanel
             {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                WrapContents = true,
-                Margin = new Padding(0, 0, 0, 6)
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 0, 0, 8)
             };
-            bar.Controls.Add(new Label { Text = "Search", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            searchBox.Margin = new Padding(0, 2, 14, 3);
-            bar.Controls.Add(searchBox);
 
-            bar.Controls.Add(new Label { Text = "Show", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            showModeCombo.Margin = new Padding(0, 2, 14, 3);
-            bar.Controls.Add(showModeCombo);
+            bar.Children.Add(UiFactory.FieldLabel("Search", new Thickness(0, 0, 8, 4)));
+            searchBox.Margin = new Thickness(0, 0, 14, 4);
+            bar.Children.Add(searchBox);
 
-            bar.Controls.Add(new Label { Text = "Group", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            tableGroupFilter.Margin = new Padding(0, 2, 0, 3);
-            bar.Controls.Add(tableGroupFilter);
+            bar.Children.Add(UiFactory.FieldLabel("Show", new Thickness(0, 0, 8, 4)));
+            showModeCombo.Margin = new Thickness(0, 0, 14, 4);
+            bar.Children.Add(showModeCombo);
+
+            bar.Children.Add(UiFactory.FieldLabel("Group", new Thickness(0, 0, 8, 4)));
+            tableGroupFilter.Margin = new Thickness(0, 0, 0, 4);
+            bar.Children.Add(tableGroupFilter);
 
             return bar;
         }
 
-        private Control BuildRulesFooter()
+        private UIElement BuildRulesFooter()
         {
-            var footer = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 2,
-                Margin = new Padding(0, 6, 0, 0)
-            };
-            footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var footer = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
 
-            var actions = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Margin = new Padding(0)
-            };
-            actions.Controls.Add(toggleRuleButton);
-            actions.Controls.Add(removeRuleButton);
-            actions.Controls.Add(refreshButton);
-            actions.Controls.Add(countLabel);
+            var actions = new WrapPanel { Orientation = Orientation.Horizontal };
+            toggleRuleButton.Margin = new Thickness(0, 0, 8, 0);
+            removeRuleButton.Margin = new Thickness(0, 0, 8, 0);
+            refreshButton.Margin = new Thickness(0, 0, 8, 0);
+            actions.Children.Add(toggleRuleButton);
+            actions.Children.Add(removeRuleButton);
+            actions.Children.Add(refreshButton);
+            actions.Children.Add(countLabel);
 
-            rulesStatus.Text = "Loading...";
-            footer.Controls.Add(actions, 0, 0);
-            footer.Controls.Add(rulesStatus, 0, 1);
+            rulesStatus.Margin = new Thickness(0, 8, 0, 0);
+            footer.Children.Add(actions);
+            footer.Children.Add(rulesStatus);
             return footer;
         }
 
-        private Control BuildSettingsPage()
+        private UIElement BuildSettingsPage()
         {
-            var outer = new TableLayoutPanel
+            var outer = new Grid();
+            outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            outer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
+
+            // 1. Default Behavior Card
+            var defaultStack = new StackPanel();
+            defaultStack.Children.Add(UiFactory.SectionTitle("Default Behavior (Unlisted Actions)", new Thickness(0, 0, 0, 10)));
+            enforceDefaultCheck.Margin = new Thickness(0, 0, 0, 10);
+            defaultStack.Children.Add(enforceDefaultCheck);
+
+            var defaultTierRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            defaultTierRow.Children.Add(UiFactory.FieldLabel("Default Points access", new Thickness(0, 0, 8, 4)));
+            defaultPointsCombo.Margin = new Thickness(0, 0, 16, 4);
+            defaultTierRow.Children.Add(defaultPointsCombo);
+            defaultTierRow.Children.Add(UiFactory.FieldLabel("Default Free access", new Thickness(0, 0, 8, 4)));
+            defaultFreeCombo.Margin = new Thickness(0, 0, 0, 4);
+            defaultTierRow.Children.Add(defaultFreeCombo);
+            defaultStack.Children.Add(defaultTierRow);
+            defaultStack.Children.Add(defaultRuleHint);
+
+            stack.Children.Add(UiFactory.Card(defaultStack, new Thickness(14), new Thickness(0, 0, 0, 12)));
+
+            // 2. Role Bypasses Card
+            var bypassStack = new StackPanel();
+            bypassStack.Children.Add(UiFactory.SectionTitle("Role Bypasses", new Thickness(0, 0, 0, 10)));
+            bypassBroadcasterCheck.Margin = new Thickness(0, 0, 0, 8);
+            bypassModeratorsCheck.Margin = new Thickness(0, 0, 0, 8);
+            bypassStack.Children.Add(bypassBroadcasterCheck);
+            bypassStack.Children.Add(bypassModeratorsCheck);
+            bypassStack.Children.Add(bypassVipsCheck);
+
+            stack.Children.Add(UiFactory.Card(bypassStack, new Thickness(14), new Thickness(0, 0, 0, 12)));
+
+            // 3. Chat Denial Messages Card
+            var msgStack = new StackPanel();
+            msgStack.Children.Add(UiFactory.SectionTitle("Chat Denial Messages", new Thickness(0, 0, 0, 6)));
+            msgStack.Children.Add(UiFactory.MutedText(
+                "Placeholders: {user}, {action}, {tier}, {pointsTier}, {freeTier}. Leave a field empty to deny without sending a chat message.",
+                new Thickness(0, 0, 0, 12)));
+
+            var msgGrid = new Grid();
+            msgGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+            msgGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            AddMessageRow(msgGrid, 0, "Reward denied (tier too low)", rewardDeniedBox);
+            AddMessageRow(msgGrid, 1, "Reward disabled (points blocked)", rewardDisabledBox);
+            AddMessageRow(msgGrid, 2, "Command denied (always paid)", cmdAlwaysPaidBox);
+            AddMessageRow(msgGrid, 3, "Command denied (points or sub)", cmdPointsOrSubBox);
+            AddMessageRow(msgGrid, 4, "Command denied (sub only)", cmdSubOnlyBox);
+            msgStack.Children.Add(msgGrid);
+
+            stack.Children.Add(UiFactory.Card(msgStack, new Thickness(14), new Thickness(0, 0, 0, 6)));
+
+            var scroll = new ScrollViewer
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = stack
             };
-            outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            outer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Grid.SetRow(scroll, 0);
+            outer.Children.Add(scroll);
 
-            var scroll = new Panel
-            {
-                Dock = DockStyle.Fill,
-                AutoScroll = true
-            };
+            var footer = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var btnRow = new StackPanel { Orientation = Orientation.Horizontal };
+            saveSettingsButton.Margin = new Thickness(0, 0, 8, 0);
+            btnRow.Children.Add(saveSettingsButton);
+            btnRow.Children.Add(resetMessagesButton);
+            settingsStatus.Margin = new Thickness(0, 8, 0, 0);
+            footer.Children.Add(btnRow);
+            footer.Children.Add(settingsStatus);
 
-            var stack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 3,
-                Padding = new Padding(0, 0, 12, 0)
-            };
-            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            stack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Grid.SetRow(footer, 1);
+            outer.Children.Add(footer);
 
-            // 1. Default rule group
-            var defaultGroup = new GroupBox
-            {
-                Text = "Default Behavior (Unlisted Actions)",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(10, 8, 10, 8),
-                Margin = new Padding(0, 0, 0, 10)
-            };
-            var defaultLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 3
-            };
-            defaultLayout.Controls.Add(enforceDefaultCheck, 0, 0);
-
-            var defaultTierRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 4, 0, 2) };
-            defaultTierRow.Controls.Add(new Label { Text = "Default Points access", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            defaultPointsCombo.Margin = new Padding(0, 2, 16, 3);
-            defaultTierRow.Controls.Add(defaultPointsCombo);
-            defaultTierRow.Controls.Add(new Label { Text = "Default Free access", AutoSize = true, Margin = new Padding(0, 6, 6, 3) });
-            defaultFreeCombo.Margin = new Padding(0, 2, 0, 3);
-            defaultTierRow.Controls.Add(defaultFreeCombo);
-            defaultLayout.Controls.Add(defaultTierRow, 0, 1);
-
-            defaultRuleHint.Margin = new Padding(2, 2, 0, 0);
-            defaultLayout.Controls.Add(defaultRuleHint, 0, 2);
-            defaultGroup.Controls.Add(defaultLayout);
-            stack.Controls.Add(defaultGroup, 0, 0);
-
-            // 2. Role bypasses group
-            var bypassGroup = new GroupBox
-            {
-                Text = "Role Bypasses",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(10, 8, 10, 8),
-                Margin = new Padding(0, 0, 0, 10)
-            };
-            var bypassLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 3
-            };
-            bypassLayout.Controls.Add(bypassBroadcasterCheck, 0, 0);
-            bypassLayout.Controls.Add(bypassModeratorsCheck, 0, 1);
-            bypassLayout.Controls.Add(bypassVipsCheck, 0, 2);
-            bypassGroup.Controls.Add(bypassLayout);
-            stack.Controls.Add(bypassGroup, 0, 1);
-
-            // 3. Chat denial messages group
-            var msgGroup = new GroupBox
-            {
-                Text = "Chat Denial Messages",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(10, 8, 10, 8),
-                Margin = new Padding(0, 0, 0, 6)
-            };
-            var msgLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 2,
-                RowCount = 6
-            };
-            msgLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            msgLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-            var hint = new Label
-            {
-                Text = "Placeholders: {user}, {action}, {tier}, {pointsTier}, {freeTier}. Leave a field empty to deny without sending a chat message.",
-                AutoSize = true,
-                ForeColor = SystemColors.GrayText,
-                Margin = new Padding(0, 0, 0, 8)
-            };
-            msgLayout.Controls.Add(hint, 0, 0);
-            msgLayout.SetColumnSpan(hint, 2);
-
-            AddMessageRow(msgLayout, 1, "Reward denied (tier too low)", rewardDeniedBox);
-            AddMessageRow(msgLayout, 2, "Reward disabled (points blocked)", rewardDisabledBox);
-            AddMessageRow(msgLayout, 3, "Command denied (always paid)", cmdAlwaysPaidBox);
-            AddMessageRow(msgLayout, 4, "Command denied (points or sub)", cmdPointsOrSubBox);
-            AddMessageRow(msgLayout, 5, "Command denied (sub only)", cmdSubOnlyBox);
-
-            msgGroup.Controls.Add(msgLayout);
-            stack.Controls.Add(msgGroup, 0, 2);
-
-            scroll.Controls.Add(stack);
-            outer.Controls.Add(scroll, 0, 0);
-
-            var settingsFooter = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 2,
-                Margin = new Padding(0, 8, 0, 0)
-            };
-            var btnRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0) };
-            btnRow.Controls.Add(saveSettingsButton);
-            btnRow.Controls.Add(resetMessagesButton);
-            settingsFooter.Controls.Add(btnRow, 0, 0);
-            settingsFooter.Controls.Add(settingsStatus, 0, 1);
-
-            outer.Controls.Add(settingsFooter, 0, 1);
             return outer;
         }
 
-        private static void AddMessageRow(TableLayoutPanel layout, int row, string labelText, TextBox textBox)
+        private static void AddMessageRow(Grid grid, int row, string labelText, TextBox textBox)
         {
-            layout.Controls.Add(new Label
-            {
-                Text = labelText,
-                AutoSize = true,
-                Anchor = AnchorStyles.Left,
-                Margin = new Padding(0, 5, 10, 4)
-            }, 0, row);
-            textBox.Margin = new Padding(0, 2, 0, 4);
-            layout.Controls.Add(textBox, 1, row);
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = UiFactory.FieldLabel(labelText, new Thickness(0, 0, 12, 8));
+            textBox.Margin = new Thickness(0, 0, 0, 8);
+            Grid.SetRow(label, row);
+            Grid.SetColumn(label, 0);
+            Grid.SetRow(textBox, row);
+            Grid.SetColumn(textBox, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(textBox);
         }
 
         private void WireEvents()
         {
-            Load += async (sender, e) => await RunRulesOperationAsync(() => ReloadAllAsync(), "Loading rules and Streamer.bot actions...");
+            Loaded += async (sender, e) =>
+            {
+                if (initialized) return;
+                initialized = true;
+                await RunRulesOperationAsync(() => ReloadAllAsync(), "Loading rules and Streamer.bot actions...");
+            };
+
             refreshButton.Click += async (sender, e) => await RunRulesOperationAsync(() => ReloadAllAsync(), "Refreshing...");
 
-            editorGroupFilter.SelectedIndexChanged += (sender, e) =>
+            editorGroupFilter.SelectionChanged += (sender, e) =>
             {
                 if (!suppressFilterEvents)
                     PopulateActionPicker(actionPicker.Text);
             };
 
             searchBox.TextChanged += (sender, e) => RenderGrid();
-            showModeCombo.SelectedIndexChanged += (sender, e) =>
+            showModeCombo.SelectionChanged += (sender, e) =>
             {
                 if (!suppressFilterEvents) RenderGrid();
             };
-            tableGroupFilter.SelectedIndexChanged += (sender, e) =>
+            tableGroupFilter.SelectionChanged += (sender, e) =>
             {
                 if (!suppressFilterEvents) RenderGrid();
             };
 
             saveRuleButton.Click += async (sender, e) => await SaveRuleAsync();
             clearEditorButton.Click += (sender, e) => ClearEditor();
-            actionPicker.SelectionChangeCommitted += (sender, e) =>
+
+            actionPicker.SelectionChanged += (sender, e) =>
             {
+                if (suppressFilterEvents) return;
                 var chosen = actionPicker.SelectedItem as string;
                 if (string.IsNullOrWhiteSpace(chosen)) return;
                 var discovered = FindDiscoveredAction(chosen);
@@ -528,13 +482,13 @@ namespace StreamTools.Modules.ActionPaywall
                 {
                     SelectTier(pointsTierCombo, existing.MinPointsTier);
                     SelectTier(freeTierCombo, existing.MinFreeTier);
-                    ruleEnabledCheck.Checked = existing.Enabled;
+                    ruleEnabledCheck.IsChecked = existing.Enabled;
                 }
             };
-            actionPicker.KeyDown += async (sender, e) =>
+            actionPicker.PreviewKeyDown += async (sender, e) =>
             {
-                if (e.KeyCode != Keys.Enter) return;
-                e.SuppressKeyPress = true;
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
                 if (!busy) await SaveRuleAsync();
             };
 
@@ -543,20 +497,22 @@ namespace StreamTools.Modules.ActionPaywall
                 if (suppressGridSelection) return;
                 SyncSelectionToEditor();
             };
-            grid.CellDoubleClick += (sender, e) =>
+            grid.MouseDoubleClick += (sender, e) =>
             {
-                if (e.RowIndex < 0) return;
-                SyncSelectionToEditor();
-                pointsTierCombo.Focus();
+                if (grid.SelectedItem is RuleRow)
+                {
+                    SyncSelectionToEditor();
+                    pointsTierCombo.Focus();
+                }
             };
-            grid.CellFormatting += OnGridCellFormatting;
 
             toggleRuleButton.Click += async (sender, e) => await ToggleSelectedRuleAsync();
             removeRuleButton.Click += async (sender, e) => await RemoveSelectedRuleAsync();
 
-            enforceDefaultCheck.CheckedChanged += (sender, e) => UpdateDefaultRuleControls();
-            defaultPointsCombo.SelectedIndexChanged += (sender, e) => UpdateDefaultRuleControls();
-            defaultFreeCombo.SelectedIndexChanged += (sender, e) => UpdateDefaultRuleControls();
+            enforceDefaultCheck.Checked += (sender, e) => UpdateDefaultRuleControls();
+            enforceDefaultCheck.Unchecked += (sender, e) => UpdateDefaultRuleControls();
+            defaultPointsCombo.SelectionChanged += (sender, e) => UpdateDefaultRuleControls();
+            defaultFreeCombo.SelectionChanged += (sender, e) => UpdateDefaultRuleControls();
 
             saveSettingsButton.Click += async (sender, e) => await SaveSettingsAsync();
             resetMessagesButton.Click += (sender, e) => ResetDefaultMessages();
@@ -567,13 +523,11 @@ namespace StreamTools.Modules.ActionPaywall
             var loaded = await Task.Run(() =>
             {
                 var config = store.Load();
-                var catalog = ActionCatalogReader.Load(
-                    context.DataFolder,
-                    context.GetActions);
+                var catalog = ActionCatalogReader.Load(context.DataFolder, context.GetActions);
                 return new Tuple<PaywallConfig, ActionCatalogResult>(config, catalog);
             });
 
-            if (IsDisposed) return;
+            if (Dispatcher.HasShutdownStarted) return;
 
             currentConfig = loaded.Item1;
             lastCatalogResult = loaded.Item2;
@@ -635,7 +589,6 @@ namespace StreamTools.Modules.ActionPaywall
 
         private static void FillGroupCombo(ComboBox combo, List<string> groups, bool hasUngrouped, string previous)
         {
-            combo.BeginUpdate();
             combo.Items.Clear();
             combo.Items.Add(AllGroupsOption);
             if (hasUngrouped)
@@ -645,41 +598,36 @@ namespace StreamTools.Modules.ActionPaywall
 
             int idx = combo.Items.IndexOf(previous);
             combo.SelectedIndex = idx >= 0 ? idx : 0;
-            combo.EndUpdate();
         }
 
         private void PopulateActionPicker(string preserveText)
         {
-            string selectedGroup = editorGroupFilter.SelectedItem as string ?? AllGroupsOption;
-            var names = discoveredActions
-                .Where(a => MatchesGroup(a.Group, selectedGroup))
-                .Select(a => a.Name)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            suppressFilterEvents = true;
+            try
+            {
+                string selectedGroup = editorGroupFilter.SelectedItem as string ?? AllGroupsOption;
+                var names = discoveredActions
+                    .Where(a => MatchesGroup(a.Group, selectedGroup))
+                    .Select(a => a.Name)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
 
-            actionPicker.BeginUpdate();
-            actionPicker.Items.Clear();
-            foreach (var name in names)
-                actionPicker.Items.Add(name);
-            actionPicker.EndUpdate();
+                actionPicker.Items.Clear();
+                foreach (var name in names)
+                    actionPicker.Items.Add(name);
 
-            actionPicker.Text = preserveText ?? "";
+                actionPicker.Text = preserveText ?? "";
+            }
+            finally
+            {
+                suppressFilterEvents = false;
+            }
         }
 
         private void RenderGrid()
         {
             string previousSelectedAction = GetSelectedActionName();
-
-            var table = new DataTable();
-            table.Columns.Add("Action", typeof(string));
-            table.Columns.Add("Group", typeof(string));
-            table.Columns.Add("Triggers", typeof(string));
-            table.Columns.Add("Wired", typeof(string));
-            table.Columns.Add("Points Access", typeof(string));
-            table.Columns.Add("Free Access", typeof(string));
-            table.Columns.Add("Rule Summary", typeof(string));
-            table.Columns.Add("Active", typeof(string));
 
             var discoveredById = new Dictionary<string, DiscoveredAction>(StringComparer.OrdinalIgnoreCase);
             var discoveredByName = new Dictionary<string, DiscoveredAction>(StringComparer.OrdinalIgnoreCase);
@@ -703,7 +651,7 @@ namespace StreamTools.Modules.ActionPaywall
 
             int mode = showModeCombo.SelectedIndex;
             string groupFilter = tableGroupFilter.SelectedItem as string ?? AllGroupsOption;
-            string query = searchBox.Text.Trim();
+            string query = (searchBox.Text ?? "").Trim();
 
             var rows = new List<Tuple<string, DiscoveredAction, PaywallRule>>();
             var addedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -750,6 +698,7 @@ namespace StreamTools.Modules.ActionPaywall
                 .OrderBy(r => r.Item2 != null ? r.Item2.Group : "", StringComparer.OrdinalIgnoreCase)
                 .ThenBy(r => r.Item1, StringComparer.OrdinalIgnoreCase);
 
+            var displayRows = new List<RuleRow>();
             foreach (var item in ordered)
             {
                 string actionName = item.Item1;
@@ -780,39 +729,31 @@ namespace StreamTools.Modules.ActionPaywall
                     continue;
                 }
 
-                table.Rows.Add(
-                    actionName,
-                    string.IsNullOrWhiteSpace(group) ? "—" : group,
-                    triggers,
-                    wired,
-                    pointsCol,
-                    freeCol,
-                    summaryCol,
-                    activeCol);
+                displayRows.Add(new RuleRow
+                {
+                    Action = actionName,
+                    Group = string.IsNullOrWhiteSpace(group) ? "—" : group,
+                    Triggers = triggers,
+                    Wired = wired,
+                    PointsAccess = pointsCol,
+                    FreeAccess = freeCol,
+                    RuleSummary = summaryCol,
+                    Active = activeCol
+                });
             }
 
             suppressGridSelection = true;
             try
             {
-                var oldTable = grid.DataSource as DataTable;
-                grid.DataSource = table;
-                if (oldTable != null) oldTable.Dispose();
+                grid.ItemsSource = displayRows;
+                grid.SelectedItem = null;
 
-                if (grid.Columns["Rule Summary"] != null)
-                    grid.Columns["Rule Summary"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-
-                grid.ClearSelection();
                 if (!string.IsNullOrEmpty(previousSelectedAction))
                 {
-                    foreach (DataGridViewRow row in grid.Rows)
-                    {
-                        var name = row.Cells["Action"].Value as string;
-                        if (string.Equals(name, previousSelectedAction, StringComparison.OrdinalIgnoreCase))
-                        {
-                            row.Selected = true;
-                            break;
-                        }
-                    }
+                    var match = displayRows.FirstOrDefault(r =>
+                        string.Equals(r.Action, previousSelectedAction, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                        grid.SelectedItem = match;
                 }
             }
             finally
@@ -821,34 +762,6 @@ namespace StreamTools.Modules.ActionPaywall
             }
 
             UpdateRowActionButtons();
-        }
-
-        private void OnGridCellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
-        {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.Value == null)
-                return;
-
-            string columnName = grid.Columns[e.ColumnIndex].Name;
-            string text = e.Value.ToString();
-
-            if (columnName == "Wired")
-            {
-                if (text == "Wired")
-                    e.CellStyle.ForeColor = Color.DarkGreen;
-                else if (text == "Not wired")
-                    e.CellStyle.ForeColor = Color.Firebrick;
-                else
-                    e.CellStyle.ForeColor = SystemColors.GrayText;
-            }
-            else if (columnName == "Active")
-            {
-                if (text == "Paused")
-                    e.CellStyle.ForeColor = Color.DarkGoldenrod;
-                else if (text == "Yes")
-                    e.CellStyle.ForeColor = Color.DarkGreen;
-                else
-                    e.CellStyle.ForeColor = SystemColors.GrayText;
-            }
         }
 
         private void SyncSelectionToEditor()
@@ -867,13 +780,13 @@ namespace StreamTools.Modules.ActionPaywall
             {
                 SelectTier(pointsTierCombo, rule.MinPointsTier);
                 SelectTier(freeTierCombo, rule.MinFreeTier);
-                ruleEnabledCheck.Checked = rule.Enabled;
+                ruleEnabledCheck.IsChecked = rule.Enabled;
             }
             else
             {
                 SelectTier(pointsTierCombo, currentConfig.Settings.DefaultMinPointsTier);
                 SelectTier(freeTierCombo, currentConfig.Settings.DefaultMinFreeTier);
-                ruleEnabledCheck.Checked = true;
+                ruleEnabledCheck.IsChecked = true;
             }
         }
 
@@ -884,12 +797,11 @@ namespace StreamTools.Modules.ActionPaywall
             var rule = FindRuleForAction(selected, discovered != null ? discovered.Id : "");
 
             bool hasRule = !busy && rule != null;
-            toggleRuleButton.Enabled = hasRule;
-            removeRuleButton.Enabled = hasRule;
-            if (rule != null)
-                toggleRuleButton.Text = rule.Enabled ? "Pause rule" : "Enable rule";
-            else
-                toggleRuleButton.Text = "Pause / Enable";
+            toggleRuleButton.IsEnabled = hasRule;
+            removeRuleButton.IsEnabled = hasRule;
+            toggleRuleButton.Content = rule != null
+                ? (rule.Enabled ? "Pause rule" : "Enable rule")
+                : "Pause / Enable";
         }
 
         private async Task SaveRuleAsync()
@@ -897,7 +809,7 @@ namespace StreamTools.Modules.ActionPaywall
             string actionName = (actionPicker.Text ?? "").Trim();
             int minPoints = GetSelectedTier(pointsTierCombo, PaywallTier.Everyone);
             int minFree = GetSelectedTier(freeTierCombo, PaywallTier.Tier1);
-            bool enabled = ruleEnabledCheck.Checked;
+            bool enabled = ruleEnabledCheck.IsChecked == true;
 
             await RunRulesOperationAsync(async () =>
             {
@@ -947,12 +859,13 @@ namespace StreamTools.Modules.ActionPaywall
             var rule = FindRuleForAction(actionName, discovered != null ? discovered.Id : "");
             if (rule == null) return;
 
-            if (MessageBox.Show(
+            if (!ThemedDialogs.ShowConfirm(
                 this,
-                "Remove paywall rule for \"" + rule.ActionName + "\"?",
                 "Remove paywall rule",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question) != DialogResult.Yes)
+                "Remove paywall rule for \"" + rule.ActionName + "\"?",
+                "Remove",
+                "Cancel",
+                true))
             {
                 return;
             }
@@ -972,20 +885,20 @@ namespace StreamTools.Modules.ActionPaywall
             actionPicker.Text = "";
             SelectTier(pointsTierCombo, PaywallTier.Everyone);
             SelectTier(freeTierCombo, PaywallTier.Tier1);
-            ruleEnabledCheck.Checked = true;
-            grid.ClearSelection();
+            ruleEnabledCheck.IsChecked = true;
+            grid.SelectedItem = null;
             UpdateRowActionButtons();
             actionPicker.Focus();
         }
 
         private void PopulateSettingsControls(PaywallSettings settings)
         {
-            enforceDefaultCheck.Checked = settings.EnforceDefaultRule;
+            enforceDefaultCheck.IsChecked = settings.EnforceDefaultRule;
             SelectTier(defaultPointsCombo, settings.DefaultMinPointsTier);
             SelectTier(defaultFreeCombo, settings.DefaultMinFreeTier);
-            bypassBroadcasterCheck.Checked = settings.BypassBroadcaster;
-            bypassModeratorsCheck.Checked = settings.BypassModerators;
-            bypassVipsCheck.Checked = settings.BypassVips;
+            bypassBroadcasterCheck.IsChecked = settings.BypassBroadcaster;
+            bypassModeratorsCheck.IsChecked = settings.BypassModerators;
+            bypassVipsCheck.IsChecked = settings.BypassVips;
             rewardDeniedBox.Text = settings.RewardDeniedMessage ?? "";
             rewardDisabledBox.Text = settings.RewardDisabledMessage ?? "";
             cmdAlwaysPaidBox.Text = settings.CommandAlwaysPaidMessage ?? "";
@@ -996,9 +909,9 @@ namespace StreamTools.Modules.ActionPaywall
 
         private void UpdateDefaultRuleControls()
         {
-            bool enforce = enforceDefaultCheck.Checked;
-            defaultPointsCombo.Enabled = enforce && !busy;
-            defaultFreeCombo.Enabled = enforce && !busy;
+            bool enforce = enforceDefaultCheck.IsChecked == true;
+            defaultPointsCombo.IsEnabled = enforce && !busy;
+            defaultFreeCombo.IsEnabled = enforce && !busy;
 
             if (enforce)
             {
@@ -1019,20 +932,19 @@ namespace StreamTools.Modules.ActionPaywall
             cmdAlwaysPaidBox.Text = PaywallSettings.DefaultCommandAlwaysPaidMessage;
             cmdPointsOrSubBox.Text = PaywallSettings.DefaultCommandPointsOrSubMessage;
             cmdSubOnlyBox.Text = PaywallSettings.DefaultCommandSubOnlyMessage;
-            settingsStatus.ForeColor = SystemColors.ControlText;
-            settingsStatus.Text = "Default message templates restored. Click Save settings to apply.";
+            UiFactory.SetStatus(settingsStatus, "Default message templates restored. Click Save settings to apply.", StatusTone.Normal);
         }
 
         private async Task SaveSettingsAsync()
         {
             var nextSettings = new PaywallSettings
             {
-                EnforceDefaultRule = enforceDefaultCheck.Checked,
+                EnforceDefaultRule = enforceDefaultCheck.IsChecked == true,
                 DefaultMinPointsTier = GetSelectedTier(defaultPointsCombo, PaywallTier.Everyone),
                 DefaultMinFreeTier = GetSelectedTier(defaultFreeCombo, PaywallTier.Tier1),
-                BypassBroadcaster = bypassBroadcasterCheck.Checked,
-                BypassModerators = bypassModeratorsCheck.Checked,
-                BypassVips = bypassVipsCheck.Checked,
+                BypassBroadcaster = bypassBroadcasterCheck.IsChecked == true,
+                BypassModerators = bypassModeratorsCheck.IsChecked == true,
+                BypassVips = bypassVipsCheck.IsChecked == true,
                 RewardDeniedMessage = (rewardDeniedBox.Text ?? "").Trim(),
                 RewardDisabledMessage = (rewardDisabledBox.Text ?? "").Trim(),
                 CommandAlwaysPaidMessage = (cmdAlwaysPaidBox.Text ?? "").Trim(),
@@ -1040,103 +952,88 @@ namespace StreamTools.Modules.ActionPaywall
                 CommandSubOnlyMessage = (cmdSubOnlyBox.Text ?? "").Trim()
             };
 
-            if (busy || IsDisposed) return;
+            if (busy || Dispatcher.HasShutdownStarted) return;
             busy = true;
             SetBusyControls(false);
-            settingsStatus.ForeColor = SystemColors.ControlText;
-            settingsStatus.Text = "Saving settings...";
+            UiFactory.SetStatus(settingsStatus, "Saving settings...", StatusTone.Normal);
             try
             {
                 await Task.Run(() => store.SaveSettings(nextSettings));
                 await ReloadAllAsync();
-                if (!IsDisposed)
+                if (!Dispatcher.HasShutdownStarted)
                 {
-                    settingsStatus.ForeColor = SystemColors.ControlText;
-                    settingsStatus.Text = "Settings saved.";
-                    rulesStatus.ForeColor = SystemColors.ControlText;
-                    rulesStatus.Text = "Settings updated.";
+                    UiFactory.SetStatus(settingsStatus, "Settings saved.", StatusTone.Success);
+                    UiFactory.SetStatus(rulesStatus, "Settings updated.", StatusTone.Normal);
                 }
             }
             catch (Exception ex)
             {
                 context.LogError(ex.ToString());
-                if (!IsDisposed)
-                {
-                    settingsStatus.ForeColor = Color.Firebrick;
-                    settingsStatus.Text = ex.Message;
-                }
+                if (!Dispatcher.HasShutdownStarted)
+                    UiFactory.SetStatus(settingsStatus, ex.Message, StatusTone.Error);
             }
             finally
             {
                 busy = false;
-                if (!IsDisposed) SetBusyControls(true);
+                if (!Dispatcher.HasShutdownStarted) SetBusyControls(true);
             }
         }
 
         private async Task RunRulesOperationAsync(Func<Task> operation, string message)
         {
-            if (busy || IsDisposed) return;
+            if (busy || Dispatcher.HasShutdownStarted) return;
             busy = true;
             SetBusyControls(false);
-            rulesStatus.ForeColor = SystemColors.ControlText;
-            rulesStatus.Text = message;
+            UiFactory.SetStatus(rulesStatus, message, StatusTone.Normal);
             pendingStatusMessage = "Done.";
             try
             {
                 await operation();
-                if (!IsDisposed)
-                {
-                    rulesStatus.ForeColor = SystemColors.ControlText;
-                    rulesStatus.Text = pendingStatusMessage;
-                }
+                if (!Dispatcher.HasShutdownStarted)
+                    UiFactory.SetStatus(rulesStatus, pendingStatusMessage, StatusTone.Normal);
             }
             catch (Exception ex)
             {
                 context.LogError(ex.ToString());
-                if (!IsDisposed)
-                {
-                    rulesStatus.ForeColor = Color.Firebrick;
-                    rulesStatus.Text = ex.Message;
-                }
+                if (!Dispatcher.HasShutdownStarted)
+                    UiFactory.SetStatus(rulesStatus, ex.Message, StatusTone.Error);
             }
             finally
             {
                 busy = false;
-                if (!IsDisposed) SetBusyControls(true);
+                if (!Dispatcher.HasShutdownStarted) SetBusyControls(true);
             }
         }
 
         private void SetBusyControls(bool enabled)
         {
-            editorGroupFilter.Enabled = enabled;
-            actionPicker.Enabled = enabled;
-            ruleEnabledCheck.Enabled = enabled;
-            pointsTierCombo.Enabled = enabled;
-            freeTierCombo.Enabled = enabled;
-            saveRuleButton.Enabled = enabled;
-            clearEditorButton.Enabled = enabled;
-            refreshButton.Enabled = enabled;
-            saveSettingsButton.Enabled = enabled;
-            resetMessagesButton.Enabled = enabled;
-            enforceDefaultCheck.Enabled = enabled;
-            bypassBroadcasterCheck.Enabled = enabled;
-            bypassModeratorsCheck.Enabled = enabled;
-            bypassVipsCheck.Enabled = enabled;
-            rewardDeniedBox.Enabled = enabled;
-            rewardDisabledBox.Enabled = enabled;
-            cmdAlwaysPaidBox.Enabled = enabled;
-            cmdPointsOrSubBox.Enabled = enabled;
-            cmdSubOnlyBox.Enabled = enabled;
+            editorGroupFilter.IsEnabled = enabled;
+            actionPicker.IsEnabled = enabled;
+            ruleEnabledCheck.IsEnabled = enabled;
+            pointsTierCombo.IsEnabled = enabled;
+            freeTierCombo.IsEnabled = enabled;
+            saveRuleButton.IsEnabled = enabled;
+            clearEditorButton.IsEnabled = enabled;
+            refreshButton.IsEnabled = enabled;
+            saveSettingsButton.IsEnabled = enabled;
+            resetMessagesButton.IsEnabled = enabled;
+            enforceDefaultCheck.IsEnabled = enabled;
+            bypassBroadcasterCheck.IsEnabled = enabled;
+            bypassModeratorsCheck.IsEnabled = enabled;
+            bypassVipsCheck.IsEnabled = enabled;
+            rewardDeniedBox.IsEnabled = enabled;
+            rewardDisabledBox.IsEnabled = enabled;
+            cmdAlwaysPaidBox.IsEnabled = enabled;
+            cmdPointsOrSubBox.IsEnabled = enabled;
+            cmdSubOnlyBox.IsEnabled = enabled;
             UpdateDefaultRuleControls();
             UpdateRowActionButtons();
         }
 
         private string GetSelectedActionName()
         {
-            if (grid.SelectedRows.Count != 1)
-                return "";
-            var cell = grid.SelectedRows[0].Cells["Action"];
-            return cell != null && cell.Value != null ? cell.Value.ToString() : "";
+            var row = grid.SelectedItem as RuleRow;
+            return row == null ? "" : (row.Action ?? "");
         }
 
         private DiscoveredAction FindDiscoveredAction(string actionName)
@@ -1165,12 +1062,10 @@ namespace StreamTools.Modules.ActionPaywall
 
         private static void BindTierCombo(ComboBox combo, IList<TierOption> options, int defaultValue)
         {
-            combo.BeginUpdate();
             combo.Items.Clear();
             foreach (var option in options)
                 combo.Items.Add(option);
             SelectTier(combo, defaultValue);
-            combo.EndUpdate();
         }
 
         private static void SelectTier(ComboBox combo, int value)

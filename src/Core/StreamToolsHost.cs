@@ -5,18 +5,26 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Threading;
+using StreamTools.Core.Theming;
 
 namespace StreamTools.Core
 {
     public static class StreamToolsHost
     {
         private static readonly object WindowLock = new object();
-        private static Form window;
+        private static Window window;
         private static bool opening;
 
         public static string DataFolder =>
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
+
+        /// <summary>
+        /// Exposes the shared <see cref="ThemeEngine"/> so modules or external scripts can register
+        /// custom <see cref="IThemeProvider"/>s or switch themes programmatically.
+        /// </summary>
+        public static ThemeEngine Theme => ThemeEngine.Instance;
 
         public static void OpenWindow(
             Func<string, ToolUser> findByLogin,
@@ -38,13 +46,18 @@ namespace StreamTools.Core
                 if (window != null)
                 {
                     var existing = window;
-                    if (!existing.IsDisposed && existing.IsHandleCreated)
+                    var dispatcher = existing.Dispatcher;
+                    if (dispatcher != null && !dispatcher.HasShutdownStarted && !dispatcher.HasShutdownFinished)
                     {
-                        existing.BeginInvoke((Action)(() =>
+                        dispatcher.BeginInvoke((Action)(() =>
                         {
-                            if (existing.IsDisposed) return;
-                            existing.WindowState = FormWindowState.Normal;
+                            if (!existing.IsLoaded) return;
+                            if (existing.WindowState == WindowState.Minimized)
+                                existing.WindowState = WindowState.Normal;
                             existing.Activate();
+                            existing.Topmost = true;
+                            existing.Topmost = false;
+                            existing.Focus();
                         }));
                     }
                     return;
@@ -54,8 +67,11 @@ namespace StreamTools.Core
 
             var thread = new Thread(() =>
             {
+                var dispatcher = Dispatcher.CurrentDispatcher;
                 try
                 {
+                    ThemeEngine.Instance.Initialize(DataFolder);
+
                     var context = new ToolContext
                     {
                         DataFolder = DataFolder,
@@ -66,22 +82,42 @@ namespace StreamTools.Core
                     };
 
                     var modules = DiscoverModules();
-                    using (var form = new StreamToolsWindow(context, modules))
+                    var mainWindow = new StreamToolsWindow(context, modules);
+
+                    mainWindow.Loaded += (sender, e) =>
                     {
-                        form.Shown += (sender, e) =>
+                        lock (WindowLock)
                         {
-                            lock (WindowLock) { window = form; opening = false; }
-                        };
-                        Application.Run(form);
-                    }
+                            window = mainWindow;
+                            opening = false;
+                        }
+                    };
+
+                    mainWindow.Closed += (sender, e) =>
+                    {
+                        lock (WindowLock)
+                        {
+                            window = null;
+                            opening = false;
+                        }
+                        dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                    };
+
+                    mainWindow.Show();
+                    Dispatcher.Run();
                 }
                 catch (Exception ex)
                 {
-                    logError("[Stream Tools] " + ex);
+                    if (logError != null)
+                        logError("[Stream Tools] " + ex);
                 }
                 finally
                 {
-                    lock (WindowLock) { window = null; opening = false; }
+                    lock (WindowLock)
+                    {
+                        window = null;
+                        opening = false;
+                    }
                 }
             });
             thread.IsBackground = true;
@@ -162,7 +198,7 @@ namespace StreamTools.Core
                 .GetTypes()
                 .Where(t => typeof(IToolModule).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract)
                 .Select(t => (IToolModule)Activator.CreateInstance(t))
-                .OrderBy(m => m.Manifest?.Name ?? m.Title, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(m => m.Manifest != null ? (m.Manifest.Name ?? m.Title) : m.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
     }
