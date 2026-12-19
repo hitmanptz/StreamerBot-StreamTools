@@ -42,8 +42,9 @@ namespace StreamTools.Core
         public StreamToolsWindow(ToolContext context, IEnumerable<IToolModule> modules)
         {
             Title = "Stream Tools";
-            Width = 1160;
-            Height = 700;
+            var workArea = SystemParameters.WorkArea;
+            Width = workArea.Width > 0 ? Math.Min(1340, Math.Max(780, workArea.Width - 40)) : 1340;
+            Height = workArea.Height > 0 ? Math.Min(820, Math.Max(520, workArea.Height - 40)) : 820;
             MinWidth = 780;
             MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
