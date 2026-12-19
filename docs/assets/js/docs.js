@@ -166,7 +166,7 @@
       title: "Project Structure & Architecture",
       page: "architecture.html",
       section: "Architecture",
-      keywords: "core streamtoolshost streamtoolswindow itoolmodule toolcontext tooluser toolaction modulemanifest cphinline"
+      keywords: "core streamtoolshost streamtoolswindow itoolmodule toolcontext tooluser toolaction modulemanifest cphinline warmup wpf theming"
     },
     {
       title: "Build & Release Pipeline",
@@ -178,13 +178,19 @@
       title: "Developer Guide & Contributing",
       page: "development.html",
       section: "Developer Guide",
-      keywords: "contribute net481 c# 7.3 manifest.json itoolmodule pull request issue branch winforms sta"
+      keywords: "contribute net481 c# 7.3 manifest.json itoolmodule pull request issue branch wpf sta usercontrol frameworkelement"
+    },
+    {
+      title: "Theme Engine & Custom Themes",
+      page: "development.html#theme-engine",
+      section: "Developer Guide",
+      keywords: "theme engine ithemeprovider customthemeprovider themepalette themekeys uifactory themedwindow themeddialogs numericstepper dark light auto fluent"
     },
     {
       title: "Creating manifest.json",
       page: "development.html#manifest-json",
       section: "Developer Guide",
-      keywords: "manifest name version author collaborators embedded resource"
+      keywords: "manifest name version author collaborators description icon embedded resource"
     }
   ];
 
