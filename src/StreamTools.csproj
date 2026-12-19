@@ -4,9 +4,10 @@
     <RootNamespace>StreamTools</RootNamespace>
     <AssemblyName>StreamTools</AssemblyName>
     <LangVersion>7.3</LangVersion>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <DebugType>embedded</DebugType>
     <Version>1.0.0</Version>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,9 +15,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Drawing" />
     <Reference Include="System.Data" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+  </ItemGroup>
+
+  <!-- Embed WPF theme styles as raw manifest resources so LoadFrom plugin contexts never fail on pack:// URIs -->
+  <ItemGroup>
+    <Page Remove="Core\Theming\FluentStyles.xaml" />
+    <EmbeddedResource Include="Core\Theming\FluentStyles.xaml">
+      <LogicalName>StreamTools.Core.Theming.FluentStyles.xaml</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <!-- Embed every module's manifest.json and register its folder -> resource mapping -->

@@ -1,4 +1,4 @@
-using System.Windows.Forms;
+using System.Windows;
 using StreamTools.Core;
 
 namespace StreamTools.Modules.RaidStats
@@ -7,6 +7,6 @@ namespace StreamTools.Modules.RaidStats
     {
         public ModuleManifest Manifest { get; } = ModuleManifest.LoadFor(typeof(RaidStatsModule));
         public string Title => Manifest.Name ?? "Raid stats (private)";
-        public Control CreateView(ToolContext context) => new RaidStatsView(context);
+        public FrameworkElement CreateView(ToolContext context) => new RaidStatsView(context);
     }
 }

@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Data;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using Microsoft.Win32;
 using StreamTools.Core;
+using StreamTools.Core.Theming;
 
 namespace StreamTools.Modules.EarningsTracker
 {
@@ -34,78 +36,59 @@ namespace StreamTools.Modules.EarningsTracker
             public override string ToString() => AliasKey + "  →  " + TargetName;
         }
 
+        private sealed class ViewerRow
+        {
+            public string EntryId { get; set; }
+            public string Viewer { get; set; }
+            public string CreatedIn { get; set; }
+            public string Platforms { get; set; }
+            public string SubsResubs { get; set; }
+            public string GiftedSubs { get; set; }
+            public long Bits { get; set; }
+            public long Kicks { get; set; }
+            public string Donations { get; set; }
+            public string SuperChats { get; set; }
+            public DateTime? LastActivity { get; set; }
+        }
+
         private readonly ToolContext context;
         private readonly EarningsStore store;
 
-        // Overview controls
-        private readonly Label summaryViewersValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Label summarySubsValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Label summaryGiftedValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Label summaryBitsValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
-        private readonly Label summaryDonationsValue = new Label { AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
+        // Overview KPI values
+        private readonly TextBlock summaryViewersValue = new TextBlock();
+        private readonly TextBlock summarySubsValue = new TextBlock();
+        private readonly TextBlock summaryGiftedValue = new TextBlock();
+        private readonly TextBlock summaryBitsValue = new TextBlock();
+        private readonly TextBlock summaryDonationsValue = new TextBlock();
 
-        private readonly ComboBox monthFilterCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 195,
-            AccessibleName = "Filter by month"
-        };
-        private readonly ComboBox platformFilterCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 175,
-            AccessibleName = "Filter by platform"
-        };
-        private readonly TextBox searchBox = new TextBox
-        {
-            Width = 190,
-            AccessibleName = "Find viewer"
-        };
-        private readonly Button refreshButton = new Button { Text = "Refresh", AutoSize = true };
+        // Filters
+        private readonly ComboBox monthFilterCombo = new ComboBox { Width = 175 };
+        private readonly ComboBox platformFilterCombo = new ComboBox { Width = 165 };
+        private readonly TextBox searchBox = new TextBox { Width = 180 };
+        private readonly Button refreshButton = UiFactory.SecondaryButton("Refresh");
 
-        private readonly DataGridView grid = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AllowUserToResizeRows = false,
-            RowHeadersVisible = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells,
-            BackgroundColor = SystemColors.Window,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = true
-        };
+        private readonly DataGrid grid = UiFactory.CreateDataGrid();
 
-        private readonly Button detailsButton = new Button { Text = "View Details", AutoSize = true, Enabled = false };
-        private readonly Button mergeButton = new Button { Text = "Merge Viewer...", AutoSize = true, Enabled = false };
-        private readonly Button manualEntryButton = new Button { Text = "Add Manual Entry...", AutoSize = true };
-        private readonly Button deleteEntryButton = new Button { Text = "Delete Entry", AutoSize = true, Enabled = false };
-        private readonly Button exportCsvButton = new Button { Text = "Export CSV", AutoSize = true };
-        private readonly Label overviewStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
+        private readonly Button detailsButton = UiFactory.SecondaryButton("View Details");
+        private readonly Button mergeButton = UiFactory.SecondaryButton("Merge Viewer...");
+        private readonly Button manualEntryButton = UiFactory.PrimaryButton("Add Manual Entry...");
+        private readonly Button deleteEntryButton = UiFactory.DangerButton("Delete Entry");
+        private readonly Button exportCsvButton = UiFactory.SecondaryButton("Export CSV");
+        private readonly TextBlock overviewStatus = UiFactory.StatusText("Loading earnings history...");
 
         // Settings controls
         private readonly CheckBox ignoreTestsCheck = new CheckBox
         {
-            Text = "Ignore Streamer.bot test events (isTest = true)",
-            AutoSize = true
+            Content = "Ignore Streamer.bot test events (isTest = true)"
         };
         private readonly CheckBox ignoreGiftBombSubsCheck = new CheckBox
         {
-            Text = "Skip individual Twitch Gift Sub events marked fromGiftBomb (prevents double-counting when Gift Bomb is connected)",
-            AutoSize = true
+            Content = "Skip individual Twitch Gift Sub events marked fromGiftBomb (prevents double-counting when Gift Bomb is connected)"
         };
-        private readonly ListBox aliasesList = new ListBox
-        {
-            Height = 140,
-            Dock = DockStyle.Fill,
-            AccessibleName = "Saved viewer aliases"
-        };
-        private readonly Button removeAliasButton = new Button { Text = "Remove Selected Alias", AutoSize = true, Enabled = false };
-        private readonly Button saveSettingsButton = new Button { Text = "Save Settings", AutoSize = true };
-        private readonly Label settingsStatus = new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 8, 3, 3) };
+        private readonly ListBox aliasesList = new ListBox { Height = 156 };
+        private readonly Button removeAliasButton = UiFactory.DangerButton("Remove Selected Alias");
+        private readonly Button saveSettingsButton = UiFactory.PrimaryButton("Save Settings");
+        private readonly TextBlock settingsStatus = UiFactory.StatusText("");
 
         // State
         private EarningsData currentData = new EarningsData();
@@ -114,32 +97,57 @@ namespace StreamTools.Modules.EarningsTracker
         private string selectedMonthValue = CurrentMonthSentinel;
         private bool suppressFilterEvents;
         private bool busy;
+        private bool initialized;
 
         public EarningsTrackerView(ToolContext context)
         {
             this.context = context;
-            this.store = new EarningsStore(EarningsStore.GetDefaultPath(context.DataFolder));
+            store = new EarningsStore(EarningsStore.GetDefaultPath(context.DataFolder));
 
+            AutomationProperties.SetName(monthFilterCombo, "Filter by month");
+            AutomationProperties.SetName(platformFilterCombo, "Filter by platform");
+            AutomationProperties.SetName(searchBox, "Find viewer");
+            AutomationProperties.SetName(aliasesList, "Saved viewer aliases");
+
+            detailsButton.IsEnabled = false;
+            mergeButton.IsEnabled = false;
+            deleteEntryButton.IsEnabled = false;
+            removeAliasButton.IsEnabled = false;
+
+            ConfigureGridColumns();
             InitializePlatformFilter();
 
-            var tabs = new TabControl { Dock = DockStyle.Fill };
-            var overviewPage = new TabPage("Monthly Tracker") { Padding = new Padding(10) };
-            var settingsPage = new TabPage("Settings") { Padding = new Padding(10) };
-
-            overviewPage.Controls.Add(BuildOverviewLayout());
-            settingsPage.Controls.Add(BuildSettingsLayout());
-
-            tabs.TabPages.Add(overviewPage);
-            tabs.TabPages.Add(settingsPage);
-            Controls.Add(tabs);
+            var tabs = new TabControl();
+            tabs.Items.Add(new TabItem { Header = "Monthly Tracker", Content = BuildOverviewLayout() });
+            tabs.Items.Add(new TabItem { Header = "Settings", Content = BuildSettingsLayout() });
+            Content = tabs;
 
             WireEvents();
-            Load += async (s, e) => await ReloadAsync();
+            Loaded += async (s, e) =>
+            {
+                if (initialized) return;
+                initialized = true;
+                await ReloadAsync();
+            };
+        }
+
+        private void ConfigureGridColumns()
+        {
+            grid.Columns.Add(UiFactory.TextColumn("Viewer", "Viewer", new DataGridLength(1.2, DataGridLengthUnitType.Star)));
+            grid.Columns.Add(UiFactory.TextColumn("Created In", "CreatedIn", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Platforms", "Platforms", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Subs / Resubs", "SubsResubs", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Gifted Subs", "GiftedSubs", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Bits", "Bits", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Kicks", "Kicks", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Donations", "Donations", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Super Chats", "SuperChats", DataGridLength.Auto));
+            grid.Columns.Add(UiFactory.TextColumn("Last Activity", "LastActivity", DataGridLength.Auto, "g"));
         }
 
         private void InitializePlatformFilter()
         {
-            platformFilterCombo.Items.AddRange(new object[]
+            string[] items =
             {
                 PlatformFilterAll,
                 EarningsPlatform.Twitch,
@@ -150,211 +158,159 @@ namespace StreamTools.Modules.EarningsTracker
                 EarningsPlatform.Kofi,
                 EarningsPlatform.Patreon,
                 PlatformFilterUnmatched
-            });
+            };
+            foreach (string item in items)
+                platformFilterCombo.Items.Add(item);
             platformFilterCombo.SelectedIndex = 0;
         }
 
-        private Control BuildOverviewLayout()
+        private UIElement BuildOverviewLayout()
         {
-            var layout = new TableLayoutPanel
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var subtitle = UiFactory.Subtitle(
+                "Monthly viewer support ledger across Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi & Patreon. Previous months are never deleted. Double-click a viewer for full event breakdown.",
+                new Thickness(0, 0, 0, 10));
+            Grid.SetRow(subtitle, 0);
+            layout.Children.Add(subtitle);
+
+            var strip = BuildSummaryStrip();
+            Grid.SetRow(strip, 1);
+            layout.Children.Add(strip);
+
+            var filterBar = new WrapPanel
             {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 6
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 2, 0, 8)
             };
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            filterBar.Children.Add(UiFactory.FieldLabel("Month", new Thickness(0, 0, 8, 4)));
+            monthFilterCombo.Margin = new Thickness(0, 0, 14, 4);
+            filterBar.Children.Add(monthFilterCombo);
 
-            layout.Controls.Add(new Label
+            filterBar.Children.Add(UiFactory.FieldLabel("Platform", new Thickness(0, 0, 8, 4)));
+            platformFilterCombo.Margin = new Thickness(0, 0, 14, 4);
+            filterBar.Children.Add(platformFilterCombo);
+
+            filterBar.Children.Add(UiFactory.FieldLabel("Find viewer", new Thickness(0, 0, 8, 4)));
+            searchBox.Margin = new Thickness(0, 0, 10, 4);
+            filterBar.Children.Add(searchBox);
+
+            refreshButton.Margin = new Thickness(0, 0, 0, 4);
+            filterBar.Children.Add(refreshButton);
+
+            Grid.SetRow(filterBar, 2);
+            layout.Children.Add(filterBar);
+
+            Grid.SetRow(grid, 3);
+            layout.Children.Add(grid);
+
+            var actionBar = new WrapPanel
             {
-                Text = "Monthly viewer support ledger across Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi & Patreon. Previous months are never deleted. Double-click a viewer for full event breakdown.",
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, 8)
-            }, 0, 0);
-
-            layout.Controls.Add(BuildSummaryStrip(), 0, 1);
-
-            var filterBar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                WrapContents = true,
-                Margin = new Padding(0, 4, 0, 6)
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 10, 0, 0)
             };
-            filterBar.Controls.Add(new Label { Text = "Month:", AutoSize = true, Margin = new Padding(0, 6, 4, 3) });
-            filterBar.Controls.Add(monthFilterCombo);
-            filterBar.Controls.Add(new Label { Text = "Platform:", AutoSize = true, Margin = new Padding(12, 6, 4, 3) });
-            filterBar.Controls.Add(platformFilterCombo);
-            filterBar.Controls.Add(new Label { Text = "Find viewer:", AutoSize = true, Margin = new Padding(12, 6, 4, 3) });
-            filterBar.Controls.Add(searchBox);
-            filterBar.Controls.Add(refreshButton);
-            layout.Controls.Add(filterBar, 0, 2);
+            manualEntryButton.Margin = new Thickness(0, 0, 8, 0);
+            detailsButton.Margin = new Thickness(0, 0, 8, 0);
+            mergeButton.Margin = new Thickness(0, 0, 8, 0);
+            deleteEntryButton.Margin = new Thickness(0, 0, 8, 0);
+            actionBar.Children.Add(manualEntryButton);
+            actionBar.Children.Add(detailsButton);
+            actionBar.Children.Add(mergeButton);
+            actionBar.Children.Add(deleteEntryButton);
+            actionBar.Children.Add(exportCsvButton);
 
-            layout.Controls.Add(grid, 0, 3);
+            Grid.SetRow(actionBar, 4);
+            layout.Children.Add(actionBar);
 
-            var actionBar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Margin = new Padding(0, 8, 0, 0)
-            };
-            actionBar.Controls.Add(detailsButton);
-            actionBar.Controls.Add(mergeButton);
-            actionBar.Controls.Add(manualEntryButton);
-            actionBar.Controls.Add(deleteEntryButton);
-            actionBar.Controls.Add(exportCsvButton);
-            layout.Controls.Add(actionBar, 0, 4);
+            overviewStatus.Margin = new Thickness(0, 8, 0, 0);
+            Grid.SetRow(overviewStatus, 5);
+            layout.Children.Add(overviewStatus);
 
-            layout.Controls.Add(overviewStatus, 0, 5);
             return layout;
         }
 
-        private Control BuildSummaryStrip()
+        private UIElement BuildSummaryStrip()
         {
-            var strip = new FlowLayoutPanel
+            var strip = new WrapPanel
             {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                WrapContents = true,
-                Margin = new Padding(0, 0, 0, 6)
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 0, 0, 8)
             };
 
-            strip.Controls.Add(CreateSummaryCard("Supporters", summaryViewersValue));
-            strip.Controls.Add(CreateSummaryCard("Subs / Resubs", summarySubsValue));
-            strip.Controls.Add(CreateSummaryCard("Gifted Subs", summaryGiftedValue));
-            strip.Controls.Add(CreateSummaryCard("Bits & Kicks", summaryBitsValue));
-            strip.Controls.Add(CreateSummaryCard("Donations & Supers", summaryDonationsValue));
+            strip.Children.Add(UiFactory.KpiCard("Supporters", summaryViewersValue, new Thickness(0, 0, 10, 6)));
+            strip.Children.Add(UiFactory.KpiCard("Subs / Resubs", summarySubsValue, new Thickness(0, 0, 10, 6)));
+            strip.Children.Add(UiFactory.KpiCard("Gifted Subs", summaryGiftedValue, new Thickness(0, 0, 10, 6)));
+            strip.Children.Add(UiFactory.KpiCard("Bits & Kicks", summaryBitsValue, new Thickness(0, 0, 10, 6)));
+            strip.Children.Add(UiFactory.KpiCard("Donations & Supers", summaryDonationsValue, new Thickness(0, 0, 0, 6)));
 
             return strip;
         }
 
-        private static Panel CreateSummaryCard(string title, Label valueLabel)
+        private UIElement BuildSettingsLayout()
         {
-            var card = new Panel
-            {
-                BorderStyle = BorderStyle.FixedSingle,
-                BackColor = SystemColors.Window,
-                AutoSize = true,
-                Padding = new Padding(10, 6, 12, 6),
-                Margin = new Padding(0, 0, 8, 6)
-            };
-            PopulateCard(card, title, valueLabel);
-            return card;
-        }
+            var outer = new Grid();
+            outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            outer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        private static void PopulateCard(Panel card, string title, Label valueLabel)
-        {
-            var inner = new TableLayoutPanel
-            {
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 2
-            };
-            inner.Controls.Add(new Label
-            {
-                Text = title,
-                AutoSize = true,
-                ForeColor = SystemColors.GrayText,
-                Font = new Font("Segoe UI", 8.5F),
-                Margin = new Padding(0, 0, 0, 2)
-            }, 0, 0);
-            valueLabel.Margin = new Padding(0);
-            valueLabel.Text = "—";
-            inner.Controls.Add(valueLabel, 0, 1);
-            card.Controls.Add(inner);
-        }
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
 
-        private Control BuildSettingsLayout()
-        {
-            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            var root = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 4
-            };
+            // Card 1: Tracking options
+            var trackingStack = new StackPanel();
+            trackingStack.Children.Add(UiFactory.SectionTitle("Trigger & Deduplication Options", new Thickness(0, 0, 0, 10)));
+            ignoreTestsCheck.Margin = new Thickness(0, 0, 0, 8);
+            trackingStack.Children.Add(ignoreTestsCheck);
+            trackingStack.Children.Add(ignoreGiftBombSubsCheck);
+            stack.Children.Add(UiFactory.Card(trackingStack, new Thickness(14), new Thickness(0, 0, 0, 12)));
 
-            // Group 1: Tracking options
-            var trackingGroup = new GroupBox
-            {
-                Text = "Trigger & Deduplication Options",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(12)
-            };
-            var trackingStack = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                AutoSize = true
-            };
-            trackingStack.Controls.Add(ignoreTestsCheck);
-            trackingStack.Controls.Add(ignoreGiftBombSubsCheck);
-            trackingGroup.Controls.Add(trackingStack);
-            root.Controls.Add(trackingGroup, 0, 0);
+            // Card 2: Saved aliases
+            var aliasStack = new StackPanel();
+            aliasStack.Children.Add(UiFactory.SectionTitle("Saved Cross-Platform / Donation Aliases", new Thickness(0, 0, 0, 6)));
+            aliasStack.Children.Add(UiFactory.MutedText(
+                "Aliases are created when you merge two viewers with \"Remember alias\" checked, allowing future months to link them automatically.",
+                new Thickness(0, 0, 0, 10)));
+            aliasStack.Children.Add(aliasesList);
+            removeAliasButton.HorizontalAlignment = HorizontalAlignment.Left;
+            removeAliasButton.Margin = new Thickness(0, 10, 0, 0);
+            aliasStack.Children.Add(removeAliasButton);
+            stack.Children.Add(UiFactory.Card(aliasStack, new Thickness(14), new Thickness(0, 0, 0, 6)));
 
-            // Group 2: Saved aliases
-            var aliasGroup = new GroupBox
+            var scroll = new ScrollViewer
             {
-                Text = "Saved Cross-Platform / Donation Aliases",
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Padding = new Padding(12),
-                Margin = new Padding(0, 10, 0, 0)
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Content = stack
             };
-            var aliasLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = 3
-            };
-            aliasLayout.Controls.Add(new Label
-            {
-                Text = "Aliases are created when you merge two viewers with \"Remember alias\" checked, allowing future months to link them automatically.",
-                AutoSize = true,
-                ForeColor = SystemColors.GrayText,
-                Margin = new Padding(0, 0, 0, 6)
-            }, 0, 0);
-            aliasLayout.Controls.Add(aliasesList, 0, 1);
-            removeAliasButton.Margin = new Padding(0, 6, 0, 0);
-            aliasLayout.Controls.Add(removeAliasButton, 0, 2);
-            aliasGroup.Controls.Add(aliasLayout);
-            root.Controls.Add(aliasGroup, 0, 1);
+            Grid.SetRow(scroll, 0);
+            outer.Children.Add(scroll);
 
-            // Buttons
-            var buttonRow = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                Margin = new Padding(0, 12, 0, 0)
-            };
-            buttonRow.Controls.Add(saveSettingsButton);
-            root.Controls.Add(buttonRow, 0, 2);
+            var footer = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            saveSettingsButton.HorizontalAlignment = HorizontalAlignment.Left;
+            settingsStatus.Margin = new Thickness(0, 8, 0, 0);
+            footer.Children.Add(saveSettingsButton);
+            footer.Children.Add(settingsStatus);
+            Grid.SetRow(footer, 1);
+            outer.Children.Add(footer);
 
-            root.Controls.Add(settingsStatus, 0, 3);
-
-            scroll.Controls.Add(root);
-            return scroll;
+            return outer;
         }
 
         private void WireEvents()
         {
             refreshButton.Click += async (s, e) => await ReloadAsync();
-            monthFilterCombo.SelectedIndexChanged += (s, e) =>
+            monthFilterCombo.SelectionChanged += (s, e) =>
             {
                 if (suppressFilterEvents) return;
                 var opt = monthFilterCombo.SelectedItem as MonthFilterOption;
                 selectedMonthValue = opt == null ? CurrentMonthSentinel : opt.Value;
                 RenderMonthView();
             };
-            platformFilterCombo.SelectedIndexChanged += (s, e) =>
+            platformFilterCombo.SelectionChanged += (s, e) =>
             {
                 if (suppressFilterEvents) return;
                 RenderMonthView();
@@ -362,9 +318,10 @@ namespace StreamTools.Modules.EarningsTracker
             searchBox.TextChanged += (s, e) => RenderMonthView();
 
             grid.SelectionChanged += (s, e) => UpdateActionButtons();
-            grid.CellDoubleClick += (s, e) =>
+            grid.MouseDoubleClick += (s, e) =>
             {
-                if (e.RowIndex >= 0) OpenSelectedDetails();
+                if (grid.SelectedItem is ViewerRow)
+                    OpenSelectedDetails();
             };
 
             detailsButton.Click += (s, e) => OpenSelectedDetails();
@@ -373,23 +330,22 @@ namespace StreamTools.Modules.EarningsTracker
             deleteEntryButton.Click += (s, e) => DeleteSelectedEntry();
             exportCsvButton.Click += (s, e) => ExportVisibleToCsv();
 
-            aliasesList.SelectedIndexChanged += (s, e) => removeAliasButton.Enabled = aliasesList.SelectedItem != null;
+            aliasesList.SelectionChanged += (s, e) => removeAliasButton.IsEnabled = aliasesList.SelectedItem != null;
             removeAliasButton.Click += (s, e) => RemoveSelectedAlias();
             saveSettingsButton.Click += (s, e) => SaveSettingsFromUi();
         }
 
         private async Task ReloadAsync()
         {
-            if (busy) return;
+            if (busy || Dispatcher.HasShutdownStarted) return;
             busy = true;
-            refreshButton.Enabled = false;
-            overviewStatus.ForeColor = SystemColors.ControlText;
-            overviewStatus.Text = "Loading earnings history...";
+            refreshButton.IsEnabled = false;
+            UiFactory.SetStatus(overviewStatus, "Loading earnings history...", StatusTone.Normal);
 
             try
             {
                 var loaded = await Task.Run(() => store.Load());
-                if (IsDisposed) return;
+                if (Dispatcher.HasShutdownStarted) return;
 
                 currentData = loaded;
                 PopulateMonthDropdown();
@@ -399,16 +355,14 @@ namespace StreamTools.Modules.EarningsTracker
             catch (Exception ex)
             {
                 context.LogError(ex.ToString());
-                if (!IsDisposed)
-                {
-                    overviewStatus.ForeColor = Color.Firebrick;
-                    overviewStatus.Text = ex.Message;
-                }
+                if (!Dispatcher.HasShutdownStarted)
+                    UiFactory.SetStatus(overviewStatus, ex.Message, StatusTone.Error);
             }
             finally
             {
                 busy = false;
-                if (!IsDisposed) refreshButton.Enabled = true;
+                if (!Dispatcher.HasShutdownStarted)
+                    refreshButton.IsEnabled = true;
             }
         }
 
@@ -486,7 +440,7 @@ namespace StreamTools.Modules.EarningsTracker
             }
 
             string platformFilter = Convert.ToString(platformFilterCombo.SelectedItem) ?? PlatformFilterAll;
-            string search = searchBox.Text.Trim();
+            string search = (searchBox.Text ?? "").Trim();
 
             visibleEntries = activeMonthEntries
                 .Where(e => MatchesPlatformFilter(e, platformFilter))
@@ -497,19 +451,7 @@ namespace StreamTools.Modules.EarningsTracker
 
             UpdateSummaryCards(visibleEntries);
 
-            var table = new DataTable();
-            table.Columns.Add("EntryId", typeof(string));
-            table.Columns.Add("Viewer", typeof(string));
-            table.Columns.Add("Created In", typeof(string));
-            table.Columns.Add("Platforms", typeof(string));
-            table.Columns.Add("Subs / Resubs", typeof(string));
-            table.Columns.Add("Gifted Subs", typeof(string));
-            table.Columns.Add("Bits", typeof(long));
-            table.Columns.Add("Kicks", typeof(long));
-            table.Columns.Add("Donations", typeof(string));
-            table.Columns.Add("Super Chats", typeof(string));
-            table.Columns.Add("Last Activity", typeof(DateTime));
-
+            var rows = new List<ViewerRow>();
             foreach (var entry in visibleEntries)
             {
                 string subsText = entry.FormatSelfSubsSummary();
@@ -517,36 +459,23 @@ namespace StreamTools.Modules.EarningsTracker
                 string donationsText = ViewerEarningEntry.FormatCurrencyMap(entry.DonationsByCurrency);
                 string superChatsText = ViewerEarningEntry.FormatCurrencyMap(entry.SuperChatsByCurrency);
 
-                table.Rows.Add(
-                    entry.Id,
-                    entry.DisplayName,
-                    entry.CreatedPlatform,
-                    entry.PlatformsDisplay,
-                    string.IsNullOrEmpty(subsText) ? (object)DBNull.Value : subsText,
-                    string.IsNullOrEmpty(giftedText) ? (object)DBNull.Value : giftedText,
-                    entry.Bits,
-                    entry.Kicks,
-                    string.IsNullOrEmpty(donationsText) ? (object)DBNull.Value : donationsText,
-                    string.IsNullOrEmpty(superChatsText) ? (object)DBNull.Value : superChatsText,
-                    entry.LastAt == default(DateTimeOffset) ? (object)DBNull.Value : entry.LastAt.LocalDateTime
-                );
+                rows.Add(new ViewerRow
+                {
+                    EntryId = entry.Id,
+                    Viewer = entry.DisplayName,
+                    CreatedIn = entry.CreatedPlatform,
+                    Platforms = entry.PlatformsDisplay,
+                    SubsResubs = string.IsNullOrEmpty(subsText) ? null : subsText,
+                    GiftedSubs = string.IsNullOrEmpty(giftedText) ? null : giftedText,
+                    Bits = entry.Bits,
+                    Kicks = entry.Kicks,
+                    Donations = string.IsNullOrEmpty(donationsText) ? null : donationsText,
+                    SuperChats = string.IsNullOrEmpty(superChatsText) ? null : superChatsText,
+                    LastActivity = entry.LastAt == default(DateTimeOffset) ? (DateTime?)null : entry.LastAt.LocalDateTime
+                });
             }
 
-            var oldTable = grid.DataSource as DataTable;
-            grid.DataSource = table;
-            if (oldTable != null) oldTable.Dispose();
-
-            if (grid.Columns.Contains("EntryId"))
-                grid.Columns["EntryId"].Visible = false;
-
-            foreach (DataGridViewColumn col in grid.Columns)
-            {
-                col.DefaultCellStyle.NullValue = "—";
-                if (col.ValueType == typeof(long)) col.DefaultCellStyle.Format = "N0";
-                if (col.ValueType == typeof(decimal)) col.DefaultCellStyle.Format = "N2";
-                if (col.ValueType == typeof(DateTime)) col.DefaultCellStyle.Format = "g";
-            }
-
+            grid.ItemsSource = rows;
             UpdateActionButtons();
 
             string periodLabel = isAllTime
@@ -558,13 +487,17 @@ namespace StreamTools.Modules.EarningsTracker
 
             if (currentData.Entries.Count == 0)
             {
-                overviewStatus.ForeColor = SystemColors.ControlText;
-                overviewStatus.Text = "No earnings recorded yet. Wire your Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, or Patreon triggers to CPHInline.RecordEarning() or click Add Manual Entry.";
+                UiFactory.SetStatus(
+                    overviewStatus,
+                    "No earnings recorded yet. Wire your Twitch, Kick, YouTube, Streamlabs, StreamElements, Ko-fi, or Patreon triggers to CPHInline.RecordEarning() or click Add Manual Entry.",
+                    StatusTone.Normal);
             }
             else if (visibleEntries.Count == 0)
             {
-                overviewStatus.ForeColor = SystemColors.ControlText;
-                overviewStatus.Text = "No matching entries for " + periodLabel + ". (" + totalStoredMonths + " archived month" + (totalStoredMonths == 1 ? "" : "s") + " preserved.)";
+                UiFactory.SetStatus(
+                    overviewStatus,
+                    "No matching entries for " + periodLabel + ". (" + totalStoredMonths + " archived month" + (totalStoredMonths == 1 ? "" : "s") + " preserved.)",
+                    StatusTone.Normal);
             }
             else
             {
@@ -572,10 +505,12 @@ namespace StreamTools.Modules.EarningsTracker
                 string unmatchedHint = unmatchedCount > 0
                     ? " · " + unmatchedCount + " unmatched donation" + (unmatchedCount == 1 ? "" : "s") + " (use Merge Viewer to link)"
                     : "";
-                overviewStatus.ForeColor = SystemColors.ControlText;
-                overviewStatus.Text = periodLabel + " · " + visibleEntries.Count + " viewer" + (visibleEntries.Count == 1 ? "" : "s") +
+                UiFactory.SetStatus(
+                    overviewStatus,
+                    periodLabel + " · " + visibleEntries.Count + " viewer" + (visibleEntries.Count == 1 ? "" : "s") +
                     " · " + totalEvents + " event" + (totalEvents == 1 ? "" : "s") +
-                    " · " + totalStoredMonths + " month" + (totalStoredMonths == 1 ? "" : "s") + " archived" + unmatchedHint;
+                    " · " + totalStoredMonths + " month" + (totalStoredMonths == 1 ? "" : "s") + " archived" + unmatchedHint,
+                    StatusTone.Normal);
             }
         }
 
@@ -653,14 +588,11 @@ namespace StreamTools.Modules.EarningsTracker
 
         private ViewerEarningEntry GetSelectedEntry()
         {
-            if (grid.SelectedRows.Count != 1)
+            var row = grid.SelectedItem as ViewerRow;
+            if (row == null || string.IsNullOrWhiteSpace(row.EntryId))
                 return null;
 
-            string entryId = Convert.ToString(grid.SelectedRows[0].Cells["EntryId"].Value);
-            if (string.IsNullOrWhiteSpace(entryId))
-                return null;
-
-            return visibleEntries.FirstOrDefault(e => string.Equals(e.Id, entryId, StringComparison.OrdinalIgnoreCase));
+            return visibleEntries.FirstOrDefault(e => string.Equals(e.Id, row.EntryId, StringComparison.OrdinalIgnoreCase));
         }
 
         private void UpdateActionButtons()
@@ -668,10 +600,10 @@ namespace StreamTools.Modules.EarningsTracker
             bool isAllTime = string.Equals(selectedMonthValue, AllTimeSentinel, StringComparison.OrdinalIgnoreCase);
             var selected = GetSelectedEntry();
 
-            detailsButton.Enabled = selected != null;
-            mergeButton.Enabled = !isAllTime && selected != null && activeMonthEntries.Count >= 2;
-            deleteEntryButton.Enabled = !isAllTime && selected != null;
-            exportCsvButton.Enabled = visibleEntries.Count > 0;
+            detailsButton.IsEnabled = selected != null;
+            mergeButton.IsEnabled = !isAllTime && selected != null && activeMonthEntries.Count >= 2;
+            deleteEntryButton.IsEnabled = !isAllTime && selected != null;
+            exportCsvButton.IsEnabled = visibleEntries.Count > 0;
         }
 
         private void OpenSelectedDetails()
@@ -680,13 +612,14 @@ namespace StreamTools.Modules.EarningsTracker
             if (selected == null) return;
 
             bool isAllTime = string.Equals(selectedMonthValue, AllTimeSentinel, StringComparison.OrdinalIgnoreCase);
-            using (var dialog = new ViewerDetailsDialog(store, selected, isAllTime))
+            var dialog = new ViewerDetailsDialog(store, selected, isAllTime);
+            var owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
+
+            dialog.ShowDialog();
+            if (dialog.DataChanged)
             {
-                dialog.ShowDialog(FindForm());
-                if (dialog.DataChanged)
-                {
-                    var _ = ReloadAsync();
-                }
+                var _ = ReloadAsync();
             }
         }
 
@@ -701,20 +634,21 @@ namespace StreamTools.Modules.EarningsTracker
 
             if (candidates.Count == 0) return;
 
-            using (var dialog = new MergeViewerDialog(selected, candidates))
-            {
-                if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
-                    return;
+            var dialog = new MergeViewerDialog(selected, candidates);
+            var owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
 
-                try
-                {
-                    store.MergeEntries(selected.Id, dialog.SelectedTargetEntryId, dialog.RememberAlias);
-                    var _ = ReloadAsync();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(FindForm(), ex.Message, "Merge Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+            if (dialog.ShowDialog() != true)
+                return;
+
+            try
+            {
+                store.MergeEntries(selected.Id, dialog.SelectedTargetEntryId, dialog.RememberAlias);
+                var _ = ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ThemedDialogs.ShowError(this, "Merge Failed", ex.Message);
             }
         }
 
@@ -725,20 +659,21 @@ namespace StreamTools.Modules.EarningsTracker
                 ? EarningsMonth.CurrentMonthKey()
                 : selectedMonthValue;
 
-            using (var dialog = new ManualEarningDialog(defaultMonth, "USD"))
-            {
-                if (dialog.ShowDialog(FindForm()) != DialogResult.OK || dialog.Result == null)
-                    return;
+            var dialog = new ManualEarningDialog(defaultMonth, "USD");
+            var owner = Window.GetWindow(this);
+            if (owner != null) dialog.Owner = owner;
 
-                try
-                {
-                    store.Record(dialog.Result);
-                    var _ = ReloadAsync();
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(FindForm(), ex.Message, "Save Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+            if (dialog.ShowDialog() != true || dialog.Result == null)
+                return;
+
+            try
+            {
+                store.Record(dialog.Result);
+                var _ = ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                ThemedDialogs.ShowError(this, "Save Failed", ex.Message);
             }
         }
 
@@ -747,15 +682,16 @@ namespace StreamTools.Modules.EarningsTracker
             var selected = GetSelectedEntry();
             if (selected == null) return;
 
-            var confirm = MessageBox.Show(
-                FindForm(),
-                "Delete the monthly entry for \"" + selected.DisplayName + "\" (" + EarningsMonth.FormatMonthLabel(selected.MonthKey) + ")? This removes all events logged for this viewer in that month.",
+            if (!ThemedDialogs.ShowConfirm(
+                this,
                 "Delete Monthly Entry",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
-
-            if (confirm != DialogResult.Yes)
+                "Delete the monthly entry for \"" + selected.DisplayName + "\" (" + EarningsMonth.FormatMonthLabel(selected.MonthKey) + ")? This removes all events logged for this viewer in that month.",
+                "Delete",
+                "Cancel",
+                true))
+            {
                 return;
+            }
 
             try
             {
@@ -764,7 +700,7 @@ namespace StreamTools.Modules.EarningsTracker
             }
             catch (Exception ex)
             {
-                MessageBox.Show(FindForm(), ex.Message, "Delete Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ThemedDialogs.ShowError(this, "Delete Failed", ex.Message);
             }
         }
 
@@ -778,48 +714,50 @@ namespace StreamTools.Modules.EarningsTracker
                     ? EarningsMonth.CurrentMonthKey()
                     : selectedMonthValue;
 
-            using (var dialog = new SaveFileDialog
+            var dialog = new SaveFileDialog
             {
                 Title = "Export Earnings CSV",
                 Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
                 FileName = "earnings-" + periodSlug + ".csv"
-            })
+            };
+
+            var owner = Window.GetWindow(this);
+            if (dialog.ShowDialog(owner) != true)
+                return;
+
+            try
             {
-                if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
-                    return;
+                var sb = new StringBuilder();
+                sb.AppendLine("Month,Viewer,CreatedIn,Platforms,SubsAndResubs,GiftedSubs,Bits,Kicks,Donations,SuperChats,LastActivity");
 
-                try
+                foreach (var e in visibleEntries)
                 {
-                    var sb = new StringBuilder();
-                    sb.AppendLine("Month,Viewer,CreatedIn,Platforms,SubsAndResubs,GiftedSubs,Bits,Kicks,Donations,SuperChats,LastActivity");
+                    string monthText = string.Equals(e.MonthKey, "ALL", StringComparison.OrdinalIgnoreCase)
+                        ? "All Time"
+                        : EarningsMonth.FormatMonthLabel(e.MonthKey);
 
-                    foreach (var e in visibleEntries)
-                    {
-                        string monthText = string.Equals(e.MonthKey, "ALL", StringComparison.OrdinalIgnoreCase)
-                            ? "All Time"
-                            : EarningsMonth.FormatMonthLabel(e.MonthKey);
-
-                        sb.Append(CsvEscape(monthText)).Append(',');
-                        sb.Append(CsvEscape(e.DisplayName)).Append(',');
-                        sb.Append(CsvEscape(e.CreatedPlatform)).Append(',');
-                        sb.Append(CsvEscape(e.PlatformsDisplay)).Append(',');
-                        sb.Append(CsvEscape(e.FormatSelfSubsSummary())).Append(',');
-                        sb.Append(CsvEscape(e.FormatGiftedSubsSummary())).Append(',');
-                        sb.Append(e.Bits.ToString(CultureInfo.InvariantCulture)).Append(',');
-                        sb.Append(e.Kicks.ToString(CultureInfo.InvariantCulture)).Append(',');
-                        sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.DonationsByCurrency))).Append(',');
-                        sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.SuperChatsByCurrency))).Append(',');
-                        sb.AppendLine(CsvEscape(e.LastAt == default(DateTimeOffset) ? "" : e.LastAt.ToLocalTime().ToString("s", CultureInfo.InvariantCulture)));
-                    }
-
-                    File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(false));
-                    overviewStatus.ForeColor = Color.DarkGreen;
-                    overviewStatus.Text = "Exported " + visibleEntries.Count + " rows to " + Path.GetFileName(dialog.FileName) + ".";
+                    sb.Append(CsvEscape(monthText)).Append(',');
+                    sb.Append(CsvEscape(e.DisplayName)).Append(',');
+                    sb.Append(CsvEscape(e.CreatedPlatform)).Append(',');
+                    sb.Append(CsvEscape(e.PlatformsDisplay)).Append(',');
+                    sb.Append(CsvEscape(e.FormatSelfSubsSummary())).Append(',');
+                    sb.Append(CsvEscape(e.FormatGiftedSubsSummary())).Append(',');
+                    sb.Append(e.Bits.ToString(CultureInfo.InvariantCulture)).Append(',');
+                    sb.Append(e.Kicks.ToString(CultureInfo.InvariantCulture)).Append(',');
+                    sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.DonationsByCurrency))).Append(',');
+                    sb.Append(CsvEscape(ViewerEarningEntry.FormatCurrencyMap(e.SuperChatsByCurrency))).Append(',');
+                    sb.AppendLine(CsvEscape(e.LastAt == default(DateTimeOffset) ? "" : e.LastAt.ToLocalTime().ToString("s", CultureInfo.InvariantCulture)));
                 }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(FindForm(), ex.Message, "Export Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+
+                File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(false));
+                UiFactory.SetStatus(
+                    overviewStatus,
+                    "Exported " + visibleEntries.Count + " rows to " + Path.GetFileName(dialog.FileName) + ".",
+                    StatusTone.Success);
+            }
+            catch (Exception ex)
+            {
+                ThemedDialogs.ShowError(this, "Export Failed", ex.Message);
             }
         }
 
@@ -827,8 +765,8 @@ namespace StreamTools.Modules.EarningsTracker
         {
             if (settings == null) settings = new EarningsSettings();
 
-            ignoreTestsCheck.Checked = settings.IgnoreTestEvents;
-            ignoreGiftBombSubsCheck.Checked = settings.IgnoreTwitchGiftSubFromGiftBomb;
+            ignoreTestsCheck.IsChecked = settings.IgnoreTestEvents;
+            ignoreGiftBombSubsCheck.IsChecked = settings.IgnoreTwitchGiftSubFromGiftBomb;
 
             aliasesList.Items.Clear();
             foreach (var kv in settings.ViewerAliases.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
@@ -839,7 +777,7 @@ namespace StreamTools.Modules.EarningsTracker
                     TargetName = kv.Value
                 });
             }
-            removeAliasButton.Enabled = false;
+            removeAliasButton.IsEnabled = false;
         }
 
         private void SaveSettingsFromUi()
@@ -847,21 +785,19 @@ namespace StreamTools.Modules.EarningsTracker
             try
             {
                 var updated = currentData.Settings.Clone();
-                updated.IgnoreTestEvents = ignoreTestsCheck.Checked;
-                updated.IgnoreTwitchGiftSubFromGiftBomb = ignoreGiftBombSubsCheck.Checked;
+                updated.IgnoreTestEvents = ignoreTestsCheck.IsChecked == true;
+                updated.IgnoreTwitchGiftSubFromGiftBomb = ignoreGiftBombSubsCheck.IsChecked == true;
                 updated.Normalize();
 
                 store.SaveSettings(updated);
                 currentData.Settings = updated;
 
-                settingsStatus.ForeColor = Color.DarkGreen;
-                settingsStatus.Text = "Settings saved.";
+                UiFactory.SetStatus(settingsStatus, "Settings saved.", StatusTone.Success);
                 RenderMonthView();
             }
             catch (Exception ex)
             {
-                settingsStatus.ForeColor = Color.Firebrick;
-                settingsStatus.Text = ex.Message;
+                UiFactory.SetStatus(settingsStatus, ex.Message, StatusTone.Error);
             }
         }
 
@@ -876,14 +812,12 @@ namespace StreamTools.Modules.EarningsTracker
                 {
                     currentData.Settings.ViewerAliases.Remove(item.AliasKey);
                     PopulateSettingsUi(currentData.Settings);
-                    settingsStatus.ForeColor = Color.DarkGreen;
-                    settingsStatus.Text = "Removed alias \"" + item.AliasKey + "\".";
+                    UiFactory.SetStatus(settingsStatus, "Removed alias \"" + item.AliasKey + "\".", StatusTone.Success);
                 }
             }
             catch (Exception ex)
             {
-                settingsStatus.ForeColor = Color.Firebrick;
-                settingsStatus.Text = ex.Message;
+                UiFactory.SetStatus(settingsStatus, ex.Message, StatusTone.Error);
             }
         }
 

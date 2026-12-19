@@ -1,4 +1,4 @@
-using System.Windows.Forms;
+using System.Windows;
 using StreamTools.Core;
 
 namespace StreamTools.Modules.EarningsTracker
@@ -7,6 +7,6 @@ namespace StreamTools.Modules.EarningsTracker
     {
         public ModuleManifest Manifest { get; } = ModuleManifest.LoadFor(typeof(EarningsTrackerModule));
         public string Title => Manifest.Name ?? "Earnings Tracker";
-        public Control CreateView(ToolContext context) => new EarningsTrackerView(context);
+        public FrameworkElement CreateView(ToolContext context) => new EarningsTrackerView(context);
     }
 }

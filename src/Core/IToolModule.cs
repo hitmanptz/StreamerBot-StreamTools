@@ -1,4 +1,4 @@
-using System.Windows.Forms;
+using System.Windows;
 
 namespace StreamTools.Core
 {
@@ -6,6 +6,6 @@ namespace StreamTools.Core
     {
         ModuleManifest Manifest { get; }
         string Title { get; }
-        Control CreateView(ToolContext context);
+        FrameworkElement CreateView(ToolContext context);
     }
 }

@@ -1,147 +1,155 @@
 using System;
 using System.Collections.Generic;
-using System.Data;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using StreamTools.Core;
+using StreamTools.Core.Theming;
 
 namespace StreamTools.Modules.RaidStats
 {
     public sealed class RaidStatsView : UserControl
     {
+        private sealed class RaidRow
+        {
+            public string Streamer { get; set; }
+            public long RaidsSent { get; set; }
+            public long RaidsReceived { get; set; }
+            public long ViewersSent { get; set; }
+            public long ViewersReceived { get; set; }
+            public DateTime? LastSent { get; set; }
+            public DateTime? LastReceived { get; set; }
+            public string TwitchId { get; set; }
+        }
+
         private readonly ToolContext context;
         private readonly RaidHistoryStore store;
-        private readonly Button refresh = new Button { Text = "Refresh", AutoSize = true };
-        private readonly TextBox search = new TextBox { Width = 200, AccessibleName = "Find streamer" };
-        private readonly Label status = new Label { AutoSize = true, Dock = DockStyle.Fill };
-        private readonly DataGridView grid = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            AllowUserToResizeRows = false,
-            RowHeadersVisible = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells,
-            BackgroundColor = SystemColors.Window,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = true
-        };
+        private readonly Button refresh = UiFactory.SecondaryButton("Refresh");
+        private readonly TextBox search = new TextBox { Width = 240 };
+        private readonly TextBlock status = UiFactory.StatusText("Loading raid history...");
+        private readonly DataGrid grid = UiFactory.CreateDataGrid();
+
         private List<RaidSummary> summaries = new List<RaidSummary>();
         private bool busy;
+        private bool initialized;
 
         public RaidStatsView(ToolContext context)
         {
             this.context = context;
             store = new RaidHistoryStore(Path.Combine(context.DataFolder, "raid_history.json"));
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            AutomationProperties.SetName(search, "Find streamer");
 
-            layout.Controls.Add(new Label
+            grid.Columns.Add(UiFactory.TextColumn("Streamer", "Streamer", new DataGridLength(1.4, DataGridLengthUnitType.Star)));
+            grid.Columns.Add(UiFactory.TextColumn("Raids Sent", "RaidsSent", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Raids Received", "RaidsReceived", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Viewers Sent", "ViewersSent", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Viewers Received", "ViewersReceived", DataGridLength.Auto, "N0", true));
+            grid.Columns.Add(UiFactory.TextColumn("Last Sent", "LastSent", DataGridLength.Auto, "g"));
+            grid.Columns.Add(UiFactory.TextColumn("Last Received", "LastReceived", DataGridLength.Auto, "g"));
+            grid.Columns.Add(UiFactory.TextColumn("Twitch ID", "TwitchId", DataGridLength.Auto));
+
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var subtitle = UiFactory.Subtitle(
+                "Lifetime raid history · private to this window. Click a column heading to sort.",
+                new Thickness(0, 0, 0, 12));
+            Grid.SetRow(subtitle, 0);
+            root.Children.Add(subtitle);
+
+            var toolbar = new StackPanel
             {
-                Text = "Lifetime raid history · private to this window. Click a column heading to sort.",
-                AutoSize = true,
-                Margin = new Padding(0, 0, 0, 12)
-            }, 0, 0);
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 0, 0, 12)
+            };
+            toolbar.Children.Add(UiFactory.FieldLabel("Find streamer", new Thickness(0, 0, 10, 0)));
+            search.Margin = new Thickness(0, 0, 10, 0);
+            toolbar.Children.Add(search);
+            toolbar.Children.Add(refresh);
 
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-            actions.Controls.Add(new Label { Text = "Find streamer", AutoSize = true, Margin = new Padding(3, 6, 6, 3) });
-            actions.Controls.Add(search);
-            actions.Controls.Add(refresh);
-            layout.Controls.Add(actions, 0, 1);
+            Grid.SetRow(toolbar, 1);
+            root.Children.Add(toolbar);
 
-            layout.Controls.Add(grid, 0, 2);
+            Grid.SetRow(grid, 2);
+            root.Children.Add(grid);
 
-            status.Margin = new Padding(3, 10, 3, 3);
-            layout.Controls.Add(status, 0, 3);
-            Controls.Add(layout);
+            status.Margin = new Thickness(0, 10, 0, 0);
+            Grid.SetRow(status, 3);
+            root.Children.Add(status);
 
-            Load += async (sender, e) => await ReloadAsync();
+            Content = root;
+
+            Loaded += async (sender, e) =>
+            {
+                if (initialized) return;
+                initialized = true;
+                await ReloadAsync();
+            };
             refresh.Click += async (sender, e) => await ReloadAsync();
             search.TextChanged += (sender, e) => RenderRows();
         }
 
         private async Task ReloadAsync()
         {
-            if (busy) return;
+            if (busy || Dispatcher.HasShutdownStarted) return;
             busy = true;
-            refresh.Enabled = false;
-            status.ForeColor = SystemColors.ControlText;
-            status.Text = "Loading raid history...";
+            refresh.IsEnabled = false;
+            UiFactory.SetStatus(status, "Loading raid history...", StatusTone.Normal);
             try
             {
                 var records = await Task.Run(() => store.Load());
-                if (IsDisposed) return;
+                if (Dispatcher.HasShutdownStarted) return;
                 summaries = RaidSummary.FromRecords(records);
                 RenderRows();
-                status.Text = records.Count == 0
+
+                string msg = records.Count == 0
                     ? "No raids recorded yet. Connect your Incoming Raid and Raid Ended actions to start tracking."
                     : summaries.Count + " streamers · " + records.Count + " raids recorded since " +
                         records.Min(record => record.At).ToLocalTime().ToString("g") + ". Viewers are totals, not unique people.";
+                UiFactory.SetStatus(status, msg, StatusTone.Normal);
             }
             catch (Exception ex)
             {
                 context.LogError(ex.ToString());
-                if (!IsDisposed)
-                {
-                    status.ForeColor = Color.Firebrick;
-                    status.Text = ex.Message;
-                }
+                if (!Dispatcher.HasShutdownStarted)
+                    UiFactory.SetStatus(status, ex.Message, StatusTone.Error);
             }
             finally
             {
                 busy = false;
-                if (!IsDisposed) refresh.Enabled = true;
+                if (!Dispatcher.HasShutdownStarted)
+                    refresh.IsEnabled = true;
             }
         }
 
         private void RenderRows()
         {
-            var table = new DataTable();
-            table.Columns.Add("Streamer", typeof(string));
-            table.Columns.Add("Raids sent", typeof(long));
-            table.Columns.Add("Raids received", typeof(long));
-            table.Columns.Add("Viewers sent", typeof(long));
-            table.Columns.Add("Viewers received", typeof(long));
-            table.Columns.Add("Last sent", typeof(DateTime));
-            table.Columns.Add("Last received", typeof(DateTime));
-            table.Columns.Add("Twitch ID", typeof(string));
+            string filter = (search.Text ?? "").Trim();
+            var rows = summaries
+                .Where(row =>
+                    row.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    row.UserId.IndexOf(filter, StringComparison.Ordinal) >= 0)
+                .Select(row => new RaidRow
+                {
+                    Streamer = row.Name,
+                    RaidsSent = row.Sent,
+                    RaidsReceived = row.Received,
+                    ViewersSent = row.ViewersSent,
+                    ViewersReceived = row.ViewersReceived,
+                    LastSent = row.LastSent.HasValue ? (DateTime?)row.LastSent.Value.LocalDateTime : null,
+                    LastReceived = row.LastReceived.HasValue ? (DateTime?)row.LastReceived.Value.LocalDateTime : null,
+                    TwitchId = row.UserId
+                })
+                .ToList();
 
-            string filter = search.Text.Trim();
-            foreach (var row in summaries.Where(row =>
-                row.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                row.UserId.IndexOf(filter, StringComparison.Ordinal) >= 0))
-            {
-                table.Rows.Add(
-                    row.Name,
-                    row.Sent,
-                    row.Received,
-                    row.ViewersSent,
-                    row.ViewersReceived,
-                    row.LastSent.HasValue ? (object)row.LastSent.Value.LocalDateTime : DBNull.Value,
-                    row.LastReceived.HasValue ? (object)row.LastReceived.Value.LocalDateTime : DBNull.Value,
-                    row.UserId
-                );
-            }
-
-            var oldTable = grid.DataSource as DataTable;
-            grid.DataSource = table;
-            if (oldTable != null) oldTable.Dispose();
-
-            foreach (DataGridViewColumn column in grid.Columns)
-            {
-                column.DefaultCellStyle.NullValue = "—";
-                if (column.ValueType == typeof(long)) column.DefaultCellStyle.Format = "N0";
-                if (column.ValueType == typeof(DateTime)) column.DefaultCellStyle.Format = "g";
-            }
+            grid.ItemsSource = rows;
         }
     }
 }

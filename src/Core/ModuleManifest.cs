@@ -21,6 +21,14 @@ namespace StreamTools.Core
         [JsonProperty("collaborators")]
         public List<string> Collaborators { get; set; } = new List<string>();
 
+        /// <summary>Optional short description displayed in the StreamTools page header.</summary>
+        [JsonProperty("description")]
+        public string Description { get; set; }
+
+        /// <summary>Optional Segoe MDL2 Assets glyph (e.g., "\uE72E") shown in the navigation sidebar.</summary>
+        [JsonProperty("icon")]
+        public string Icon { get; set; }
+
         public static ModuleManifest LoadFor(Type moduleType, string moduleFolder = null)
         {
             if (moduleType == null)
