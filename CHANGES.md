@@ -1,4 +1,3 @@
 - **v2.0 WPF UI Overhaul:** Rebuilt StreamTools in native WPF to match Streamer.bot 1.0+ with a left navigation sidebar, rounded Fluent content pane, Windows 10/11 DWM title bar theming, and updated 1340×820 default window sizing.
 - **Extensible Theme Engine (`StreamTools.Core.Theming`):** Added `ThemeEngine`, `IThemeProvider`, `ThemePalette`, `ThemeKeys`, `UiFactory`, `ThemedWindow`, `ThemedDialogs`, and `NumericStepper` with built-in **Streamer.bot Dark**, **Streamer.bot Light**, and **Auto (Streamer.bot)** mode that matches Streamer.bot's live theme and accent color.
 - **All Modules Upgraded to v2.0:** Migrated Action Paywall, Auto Shoutouts, Earnings Tracker (including all dialogs), Raid Stats, and About to the new WPF Fluent UI while preserving single-file `StreamTools.dll` deployment and `CPHInline.cs` compatibility.
-- Added `actions/stream-tools-full.sb` for a single import to add or update all actions supported by Stream Tools at once.
