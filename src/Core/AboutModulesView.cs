@@ -33,7 +33,7 @@ namespace StreamTools.Core
             var hostVersion = Assembly.GetExecutingAssembly().GetName().Version;
             var kpiStrip = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
 
-            var hostVersionBlock = new TextBlock { Text = hostVersion != null ? "v" + hostVersion.ToString(3) : "v1.0.0" };
+            var hostVersionBlock = new TextBlock { Text = hostVersion != null ? "v" + hostVersion.ToString(3) : "v2.0.0" };
             var modulesCountBlock = new TextBlock { Text = moduleList.Count.ToString() };
             activeThemeValue.Text = ThemeEngine.Instance.ActiveTheme.DisplayName;
 
